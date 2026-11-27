@@ -40,6 +40,7 @@ class SupabaseDB:
         self.client = get_supabase_client()
         self._category_ids: dict[str, str] | None = None
         self._quality_columns = True
+        self._publish_rpc = True
 
     # ── Lookups ──────────────────────────────────────────────────────────
 
@@ -175,7 +176,7 @@ class SupabaseDB:
                 .execute()
             )
         blockers = auto_publish_blockers(offer, source or {})
-        if blockers or not source_id:
+        if blockers or not source_id or not self._publish_rpc:
             logger.debug("Review %s: %s", offer.candidate_hash[:12], ", ".join(blockers))
             return inserted, False
 
@@ -197,10 +198,23 @@ class SupabaseDB:
             candidate_id = pending.data["id"]
 
         slug = f"{slugify(offer.title or 'promotion')[:60].rstrip('-') or 'promotion'}-{candidate_id.replace('-', '')}"
-        published = self.client.rpc("publish_scraped_candidate", {
-            "candidate_id": candidate_id,
-            "offer_slug": slug,
-        }).execute().data
+        try:
+            published = self.client.rpc("publish_scraped_candidate", {
+                "candidate_id": candidate_id,
+                "offer_slug": slug,
+            }).execute().data
+        except Exception as exc:  # PGRST202: function not in the schema cache
+            if "PGRST202" not in str(exc) and "publish_scraped_candidate" not in str(exc):
+                raise
+            # Migrations 009/010 not applied: keep scraping, leave candidates
+            # pending for admin review instead of failing the whole source.
+            self._publish_rpc = False
+            logger.error(
+                "publish_scraped_candidate() is missing in Supabase — run migrations "
+                "009_scraped_offer_quality.sql and 010_offer_categories_and_confidence.sql. "
+                "Auto-publishing is off for this run; candidates stay pending."
+            )
+            return inserted, False
         if published:
             logger.info("  Published %s (confidence %.2f)", slug, offer.confidence_score)
         return inserted, bool(published)

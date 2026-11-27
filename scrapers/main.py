@@ -229,6 +229,9 @@ def main() -> int:
     )
     logger.info("=" * 60)
     logger.info("Review candidates at: /admin/scraped-candidates")
+    if not db._publish_rpc:
+        logger.error("Auto-publishing was unavailable (missing migrations 009/010) — see the error above.")
+        return 1
     return 1 if unhealthy_sources else 0
 
 
