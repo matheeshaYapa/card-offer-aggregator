@@ -26,7 +26,7 @@ import yaml
 from dotenv import load_dotenv
 
 from src.db.supabase_client import SupabaseDB
-from src.scrapers.base_scraper import GenericScraper
+from src.scrapers.base_scraper import GenericScraper, SourceUnavailableError
 from src.scrapers.amana_scraper import AmanaScraper
 from src.scrapers.boc_scraper import BOCScraper
 from src.scrapers.union_bank_scraper import UnionBankScraper
@@ -101,6 +101,9 @@ def audit_source(source: dict) -> bool:
     bank = source["bank_slug"]
     try:
         offers = score_batch(scraper, scraper.run_checked())
+    except SourceUnavailableError as exc:
+        logger.warning("AUDIT %s unavailable: %s", bank, exc)
+        return False
     except Exception as exc:
         logger.error("AUDIT %s failed: %s", bank, exc)
         return False
@@ -165,6 +168,7 @@ def main() -> int:
     total_skipped = 0
     total_auto_published = 0
     unhealthy_sources = 0
+    unavailable_sources: list[str] = []
 
     for source in sources:
         source_name = source.get("name", "unknown")
@@ -216,6 +220,14 @@ def main() -> int:
                 db.update_scrape_run(run_id, "success", len(offers))
                 db.update_source_last_scraped(source_id)
 
+        except SourceUnavailableError as exc:
+            # The bank refused us or is publishing nothing: recorded as failed
+            # for the admin, flagged on the Actions run, but not a job failure.
+            unavailable_sources.append(source_name)
+            logger.warning("  ✗ Source unavailable: %s", exc)
+            print(f"::warning title=Source unavailable: {source_name}::{exc}", flush=True)
+            db.update_scrape_run(run_id, "failed", 0, f"[unavailable] {exc}")
+
         except Exception as exc:
             unhealthy_sources += 1
             logger.error("  ✗ Scrape failed: %s", exc, exc_info=True)
@@ -227,10 +239,18 @@ def main() -> int:
         "Done. New candidates: %d | Duplicates skipped: %d | Auto-published: %d",
         total_new, total_skipped, total_auto_published,
     )
+    if unavailable_sources:
+        logger.warning(
+            "%d source(s) unavailable on the bank's side: %s",
+            len(unavailable_sources), ", ".join(unavailable_sources),
+        )
     logger.info("=" * 60)
     logger.info("Review candidates at: /admin/scraped-candidates")
     if not db._publish_rpc:
         logger.error("Auto-publishing was unavailable (missing migrations 009/010) — see the error above.")
+        return 1
+    if len(unavailable_sources) == len(sources):
+        logger.error("Every source was unavailable — nothing was scraped.")
         return 1
     return 1 if unhealthy_sources else 0
 

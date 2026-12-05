@@ -66,17 +66,20 @@ class NTBScraper(BaseScraper):
         offer_urls: dict[str, str] = {}   # url → page title from listing
 
         # Prefer the configured source URL, fall back to the canonical listing.
-        listing_candidates = [self.source_url, _LISTING_URL]
-        for listing in listing_candidates:
-            if not listing:
-                continue
+        # (/promotions/what-s-new now 301-redirects to /promotions.)
+        listing_errors: list[str] = []
+        for listing in dict.fromkeys(u for u in (self.source_url, _LISTING_URL) if u):
             try:
                 html = self.fetch_html(listing)
                 offer_urls = self._extract_offer_links(html)
                 if offer_urls:
                     break
+                listing_errors.append(f"NTB listing {listing} had no offer links")
             except Exception as exc:
-                logger.warning("  NTB: failed to fetch listing %s: %s", listing, exc)
+                listing_errors.append(f"NTB listing {listing} failed: {exc}")
+        if not offer_urls:
+            for message in listing_errors:
+                self.flag_issue(message)
 
         logger.info("  NTB: %d unique offer bundle URL(s) collected", len(offer_urls))
 

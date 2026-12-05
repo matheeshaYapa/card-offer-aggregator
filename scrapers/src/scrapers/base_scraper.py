@@ -30,6 +30,25 @@ _DEFAULT_HEADERS = {
 }
 
 
+# Markers of a firewall / bot-protection page served instead of the real one.
+_BLOCK_MARKERS = (
+    'src="/_Incapsula_Resource?',          # Imperva / Incapsula
+    "<title>Request Rejected</title>",     # F5 BIG-IP ASM
+)
+_BLOCK_STATUSES = {401, 403, 429}
+
+
+class SourceUnavailableError(RuntimeError):
+    """
+    The bank's site could not be scraped for a reason outside this code:
+    its firewall refused the request, or it is publishing no offers.
+
+    These runs are still recorded as failed, but they do not fail the
+    workflow: changing the parser will not help, and a job that is red every
+    day for the same known reason hides real regressions.
+    """
+
+
 class BaseScraper(ABC):
     """Abstract base for all bank scrapers."""
 
@@ -38,6 +57,7 @@ class BaseScraper(ABC):
         self.source_url: str = source.get("source_url", "")
         self.bank_slug: str = source.get("bank_slug", "")
         self.issues: list[str] = []
+        self.blocked: list[str] = []
 
     def flag_issue(self, message: str) -> None:
         self.issues.append(message)
@@ -45,22 +65,38 @@ class BaseScraper(ABC):
 
     def run_checked(self) -> list[ScrapedOffer]:
         self.issues.clear()
+        self.blocked.clear()
         offers = self.run()
         if not offers:
+            if self.blocked:
+                raise SourceUnavailableError(
+                    "Bank site refused automated access: " + "; ".join(dict.fromkeys(self.blocked))
+                )
             detail = "; ".join(self.issues)
             raise RuntimeError(f"No offer candidates extracted{': ' + detail if detail else ''}")
         return offers
 
     # ── Network ──────────────────────────────────────────────────────────
 
+    def check_blocked(self, url: str, status: int, body: str) -> None:
+        """Raise a clear error (and remember it) when a firewall answered instead of the site."""
+        if status in _BLOCK_STATUSES:
+            reason = f"HTTP {status}"
+        elif any(marker in body for marker in _BLOCK_MARKERS):
+            reason = "bot-protection page"
+        else:
+            return
+        message = f"{reason} from {url}"
+        self.blocked.append(message)
+        raise SourceUnavailableError(f"Bank site refused automated access ({message})")
+
     def fetch_html(self, url: str | None = None) -> str:
         """Fetch page HTML. Override for JavaScript-heavy pages."""
         target = url or self.source_url
         logger.info("  Fetching %s", target)
         resp = requests.get(target, headers=_DEFAULT_HEADERS, timeout=30)
+        self.check_blocked(target, resp.status_code, resp.text)
         resp.raise_for_status()
-        if 'src="/_Incapsula_Resource?' in resp.text:
-            raise RuntimeError(f"Bank returned an access denial for {target}")
         return resp.text
 
     # ── Parsing ──────────────────────────────────────────────────────────

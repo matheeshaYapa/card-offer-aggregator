@@ -49,7 +49,7 @@ from bs4 import BeautifulSoup
 from src.extractors.date_extractor import extract_dates
 from src.extractors.discount_extractor import extract_discount
 from src.models.scraped_offer import ScrapedOffer
-from src.scrapers.base_scraper import BaseScraper
+from src.scrapers.base_scraper import BaseScraper, SourceUnavailableError
 from src.utils.hashing import generate_candidate_hash
 from src.utils.logger import get_logger
 from src.utils.text_cleaner import clean_text, truncate
@@ -160,6 +160,14 @@ class SampathScraper(BaseScraper):
             browser.close()
 
         logger.info("  Sampath: %d unique candidate(s) total", len(candidates))
+        if not candidates and self.issues and all("empty despite a reported total" in i for i in self.issues):
+            # Seen since Dec 2026: the API reports totals but every page is
+            # empty, and sampath.lk's own offers page shows "Await for
+            # exciting offers !". Nothing to fix on our side.
+            raise SourceUnavailableError(
+                "Sampath's offers API returns empty pages for every category "
+                "(its own website lists no offers either)"
+            )
         return candidates
 
     def parse(self, html: str) -> list[ScrapedOffer]:  # pragma: no cover

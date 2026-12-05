@@ -48,7 +48,7 @@ sources:
   - key: ntb-card-promotions
     bank_slug: nations-trust-bank
     name: NTB Card Promotions
-    source_url: https://www.nationstrust.com/promotions/what-s-new
+    source_url: https://www.nationstrust.com/promotions
     source_type: html
     scraper: nations-trust-bank
 
