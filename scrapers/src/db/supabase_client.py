@@ -41,6 +41,7 @@ class SupabaseDB:
         self._category_ids: dict[str, str] | None = None
         self._quality_columns = True
         self._publish_rpc = True
+        self._last_seen_column = True
 
     # ── Lookups ──────────────────────────────────────────────────────────
 
@@ -197,7 +198,7 @@ class SupabaseDB:
                 return False, False
             candidate_id = pending.data["id"]
 
-        slug = f"{slugify(offer.title or 'promotion')[:60].rstrip('-') or 'promotion'}-{candidate_id.replace('-', '')}"
+        slug = offer_slug(offer, (source or {}).get("bank_slug", ""))
         try:
             published = self.client.rpc("publish_scraped_candidate", {
                 "candidate_id": candidate_id,
@@ -219,6 +220,36 @@ class SupabaseDB:
             logger.info("  Published %s (confidence %.2f)", slug, offer.confidence_score)
         return inserted, bool(published)
 
+    def mark_offers_seen(self, candidate_hashes: list[str]) -> int:
+        """
+        Record that the bank still lists these offers (offers.last_seen_at),
+        so retire_unseen_offers() only takes down offers the bank dropped.
+        """
+        if not candidate_hashes or not self._last_seen_column:
+            return 0
+        offer_ids: set[str] = set()
+        for start in range(0, len(candidate_hashes), 100):
+            rows = (
+                self.client.table("scraped_offer_candidates").select("offer_id")
+                .in_("candidate_hash", candidate_hashes[start:start + 100])
+                .not_.is_("offer_id", "null").execute().data or []
+            )
+            offer_ids.update(row["offer_id"] for row in rows)
+        ids = sorted(offer_ids)
+        try:
+            for start in range(0, len(ids), 100):
+                (
+                    self.client.table("offers").update({"last_seen_at": _now()})
+                    .in_("id", ids[start:start + 100]).execute()
+                )
+        except Exception as exc:  # PGRST204: column missing until migration 012
+            if "last_seen_at" not in str(exc) and "PGRST204" not in str(exc):
+                raise
+            self._last_seen_column = False
+            logger.warning("offers.last_seen_at missing — apply migration 012_stable_offer_urls.sql")
+            return 0
+        return len(ids)
+
     def _upsert_candidate(self, payload: dict, quality: dict):
         table = self.client.table("scraped_offer_candidates")
         if self._quality_columns:
@@ -230,6 +261,24 @@ class SupabaseDB:
                 self._quality_columns = False
                 logger.warning("Quality columns missing — apply migration 010. Saving candidates without them.")
         return table.upsert(payload, on_conflict="candidate_hash", ignore_duplicates=True).execute()
+
+
+def offer_slug(offer: ScrapedOffer, bank_slug: str) -> str:
+    """
+    Readable, stable URL slug: "<merchant> <title> <bank>", e.g.
+    "pizza-hut-50-off-on-total-bill-above-lkr-4000-hnb". No random suffix, so
+    the same promotion keeps the same URL; publish_scraped_candidate() reuses
+    the existing offer, or adds a short suffix when a different offer already
+    holds the slug.
+    """
+    title = offer.title or "promotion"
+    merchant = offer.detected_merchant or ""
+    words = title if slugify(merchant) in slugify(title) else f"{merchant} {title}"
+    base = slugify(words)[:70].rstrip("-") or "promotion"
+    bank = slugify(bank_slug)
+    if bank and not base.endswith(bank):
+        base = f"{base}-{bank}"
+    return base
 
 
 def _now() -> str:

@@ -102,11 +102,22 @@ export const onRequestGet = async (context: RequestContext): Promise<Response> =
   }
 
   if (!offer) {
+    // The same promotion under a URL that is still live: a retired duplicate
+    // (offer_redirects, migration 012) or an older copy whose slug differs only
+    // by its generated suffix. A 301 hands the old URL's signals to the live one.
+    const successor = await findSuccessor(env, slug).catch(() => null)
+    if (successor && successor !== slug) {
+      return new Response(null, {
+        status: 301,
+        headers: { location: `${siteUrl}/offer/${encodeURIComponent(successor)}`, 'cache-control': 'public, max-age=3600' },
+      })
+    }
+    // Gone for good: 410 tells Google to drop the URL sooner than a 404.
     // A build-time snapshot can still contain this offer. Keep it out of the
     // error response so client hydration cannot resurrect a withdrawn offer.
-    return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offer unavailable | CardPromo LK</title><meta name="robots" content="noindex, follow"></head><body><main style="max-width:42rem;margin:4rem auto;padding:1rem;font:1rem/1.6 system-ui"><h1>Offer unavailable</h1><p>This promotion may have ended or been removed.</p><a href="/offers">Browse current card offers in Sri Lanka</a></main></body></html>', {
-      status: 404,
-      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offer ended | CardPromo LK</title><meta name="robots" content="noindex, follow"></head><body><main style="max-width:42rem;margin:4rem auto;padding:1rem;font:1rem/1.6 system-ui"><h1>This offer has ended</h1><p>This card promotion has ended or was withdrawn by the bank.</p><p><a href="/offers">Browse current card offers in Sri Lanka</a></p><p><a href="/">CardPromo LK home</a></p></main></body></html>', {
+      status: 410,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, s-maxage=3600' },
     })
   }
 
@@ -138,6 +149,42 @@ async function fetchOffer(env: Env, slug: string): Promise<OfferRow | null> {
   const rows = (await resp.json()) as OfferRow[]
   if (!Array.isArray(rows)) throw new Error('Unexpected offer response')
   return rows[0] ?? null
+}
+
+// Generated slug suffixes: hex/base36 timestamps (12–16 chars), short
+// candidate ids (6), and full candidate ids (32). Must contain a digit, so
+// a plain trailing word ("-colombo") is never mistaken for one.
+const SLUG_SUFFIX = /-(?=[0-9a-z]*\d)[0-9a-z]{6,32}$/
+
+/** The live slug that replaces a slug which is no longer live, if any. */
+export async function findSuccessor(env: Env, slug: string): Promise<string | null> {
+  const base = env.VITE_SUPABASE_URL.replace(/\/+$/, '')
+  const headers = { apikey: env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${env.VITE_SUPABASE_ANON_KEY}` }
+
+  const redirect = await fetch(
+    `${base}/rest/v1/offer_redirects?from_slug=eq.${encodeURIComponent(slug)}&select=to_slug&limit=1`,
+    { headers },
+  )
+  if (redirect.ok) {
+    const rows = (await redirect.json()) as { to_slug: string }[]
+    const target = rows[0]?.to_slug
+    if (target && (await fetchOffer(env, target))) return target
+  }
+
+  const stem = slug.replace(SLUG_SUFFIX, '')
+  if (stem === slug || stem.length < 12) return null
+  const today = sriLankaDate()
+  const like = await fetch(
+    `${base}/rest/v1/offers?slug=like.${encodeURIComponent(stem.replace(/[*%_]/g, ''))}*` +
+      `&status=eq.approved&is_active=eq.true` +
+      `&and=(or(valid_from.is.null,valid_from.lte.${today}),or(valid_to.is.null,valid_to.gte.${today}))` +
+      `&select=slug&order=published_at.asc&limit=5`,
+    { headers },
+  )
+  if (!like.ok) return null
+  const rows = (await like.json()) as { slug: string }[]
+  // Only a copy of the same promotion: the stem plus nothing but a suffix.
+  return rows.find((row) => row.slug === stem || row.slug.replace(SLUG_SUFFIX, '') === stem)?.slug ?? null
 }
 
 // ── Head construction ───────────────────────────────────────────────────────

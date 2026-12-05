@@ -1,8 +1,9 @@
 """
 Cleanup expired offers + scraped candidates.
 
-Deletes records whose valid_to (or detected_valid_to for candidates) is more
-than CLEANUP_DAYS days before today. Records with NULL valid dates are kept.
+Deactivates offers whose valid_to is more than CLEANUP_DAYS days before today
+(kept so a returning promotion reuses its URL), retires undated offers the
+bank stopped listing, and deletes expired scraped candidates.
 
 Runs daily after the scraper via GitHub Actions, or manually:
     python cleanup_expired.py
@@ -20,6 +21,7 @@ from supabase import create_client
 
 
 CLEANUP_DAYS = 7
+UNSEEN_DAYS = 21
 
 
 def main() -> int:
@@ -37,19 +39,32 @@ def main() -> int:
     print(f"=== Cleanup expired records (cutoff: < {cutoff}) ===")
 
     # ── 1. Offers ────────────────────────────────────────────────────────
+    # Expired offers are deactivated, not deleted: when the bank runs the
+    # same promotion again, publish_scraped_candidate() revives the same
+    # offer, so its URL (and what it has earned in search) is kept.
     try:
         result = (
             client.table("offers")
-            .delete()
+            .update({"is_active": False})
+            .eq("is_active", True)
             .not_.is_("valid_to", "null")
             .lt("valid_to", cutoff)
             .execute()
         )
-        deleted_offers = len(result.data or [])
-        print(f"Deleted {deleted_offers} expired offer(s)")
+        print(f"Deactivated {len(result.data or [])} expired offer(s)")
     except Exception as e:
-        print(f"ERROR deleting offers: {e}", file=sys.stderr)
+        print(f"ERROR deactivating offers: {e}", file=sys.stderr)
         return 1
+
+    # Offers without an end date that the bank stopped listing (migration 012).
+    try:
+        retired = client.rpc("retire_unseen_offers", {"unseen_days": UNSEEN_DAYS}).execute().data
+        print(f"Retired {retired or 0} offer(s) not listed by their bank for {UNSEEN_DAYS} days")
+    except Exception as e:
+        if "retire_unseen_offers" not in str(e) and "PGRST202" not in str(e):
+            print(f"ERROR retiring unseen offers: {e}", file=sys.stderr)
+            return 1
+        print("Skipped retiring unseen offers — apply migration 012_stable_offer_urls.sql")
 
     # ── 2. Scraped candidates ────────────────────────────────────────────
     try:

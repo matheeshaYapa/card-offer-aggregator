@@ -204,6 +204,12 @@ def main() -> int:
                 if auto_published:
                     auto_published_count += 1
 
+            seen = db.mark_offers_seen([
+                offer.candidate_hash for offer in offers
+                if not (offer.detected_valid_to and offer.detected_valid_to < today)
+            ])
+            logger.info("  %d live offer(s) confirmed still listed", seen)
+
             skipped = len(offers) - new_count - expired_count
             total_new += new_count
             total_skipped += skipped

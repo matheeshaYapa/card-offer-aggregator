@@ -4,7 +4,7 @@
  * Verifies, against a deployed URL, that:
  *   1. a real offer page returns HTTP 200 with a SELF-referential canonical
  *      (not the homepage "/") and is not marked noindex;
- *   2. a bogus slug returns HTTP 404 with a noindex robots tag.
+ *   2. a bogus slug returns HTTP 410 (gone) or 404 with a noindex robots tag.
  *
  * Usage:
  *   node scripts/verify-offer-ssr.mjs https://card-promo.com [offer-slug]
@@ -83,7 +83,7 @@ async function main() {
   console.log(`\nBogus offer: ${bogusUrl}`)
   const bogus = await fetch(bogusUrl, { headers: UA })
   const bogusHtml = await bogus.text()
-  check('HTTP 404', bogus.status === 404, `got ${bogus.status}`)
+  check('HTTP 410 or 404', bogus.status === 410 || bogus.status === 404, `got ${bogus.status}`)
   check('is noindex', isNoindex(bogusHtml))
 
   console.log(`\n${failures === 0 ? 'PASS — edge SSR is working.' : `FAIL — ${failures} check(s) failed.`}`)
