@@ -183,8 +183,21 @@ export async function findSuccessor(env: Env, slug: string): Promise<string | nu
   )
   if (!like.ok) return null
   const rows = (await like.json()) as { slug: string }[]
-  // Only a copy of the same promotion: the stem plus nothing but a suffix.
-  return rows.find((row) => row.slug === stem || row.slug.replace(SLUG_SUFFIX, '') === stem)?.slug ?? null
+  return pickSuccessor(stem, rows.map((row) => row.slug))
+}
+
+/**
+ * Among live slugs that start with `stem`, the one that is the same promotion:
+ * the stem plus only a generated suffix, or else (old slugs were cut at ~60
+ * characters, new ones end in the bank slug, e.g. "...-travels-lim-1a01…" →
+ * "...-travels-limited-hnb") the only short extension of a long stem.
+ */
+export function pickSuccessor(stem: string, live: string[]): string | null {
+  const copy = live.find((slug) => slug === stem || slug.replace(SLUG_SUFFIX, '') === stem)
+  if (copy) return copy
+  if (stem.length < 20) return null
+  const extended = live.filter((slug) => slug.startsWith(stem) && slug.length - stem.length <= 30)
+  return extended.length === 1 ? extended[0] : null
 }
 
 // ── Head construction ───────────────────────────────────────────────────────
