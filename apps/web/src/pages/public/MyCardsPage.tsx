@@ -42,6 +42,12 @@ export default function MyCardsPage() {
     setCardId('')
   }
 
+  // Only banks with at least one card to pick (e.g. Standard Chartered has none).
+  const banksWithCards = useMemo(
+    () => banks.filter((b) => cards.some((c) => c.bank_id === b.id)),
+    [banks, cards],
+  )
+
   const bankSlugById = (id: string) => banks.find((b) => b.id === id)?.slug ?? null
 
   return (
@@ -85,7 +91,7 @@ export default function MyCardsPage() {
                 className={SELECT_CLASS}
               >
                 <option value="">Choose a bank</option>
-                {banks.map((b) => (
+                {banksWithCards.map((b) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
               </select>
