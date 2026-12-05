@@ -1,0 +1,120 @@
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/instrument-serif-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.public-site {
+  --paper: #faf7ee;
+  --ink: #182e29;
+  --chilli: #a83e26;
+  --display: "Instrument Serif", Georgia, serif;
+  --color-primary: #18584c;
+  --color-content: var(--ink);
+  --color-bg-base: var(--paper);
+  --color-muted: #525e56;
+  --color-border: #d6d4c6;
+  background: var(--paper);
+  color: var(--ink);
+}
+.public-site h1, .public-site :is(.section-heading, .browse-results-heading, .seo-copy) h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: -.027em;
+}
+.guide-header { background: var(--paper); border-bottom: 1px solid var(--color-border); position: sticky; top: 0; z-index: 40; }
+.guide-masthead { width: min(100% - 2rem, 76rem); min-height: 4.4rem; margin: auto; display: flex; align-items: center; gap: 2.5rem; }
+.guide-brand, .guide-wallet, .guide-nav, .guide-shortcuts, .guide-shortcuts a,
+.guide-search, .guide-search button, .guide-edition, .guide-postcard figcaption, .guide-postcard figcaption :is(span,a),
+.ticket-top, .ticket-top span, .ticket-stub { display: flex; align-items: center; }
+.guide-brand { gap: .45rem; color: var(--ink); font: 400 2.05rem/1 var(--display); letter-spacing: -.055em; white-space: nowrap; }
+.guide-brand small { align-self: flex-start; color: var(--chilli); font: 800 .65rem/1.4 system-ui, sans-serif; letter-spacing: .03em; }
+.guide-mark { display: grid; place-items: center; background: #f4bd49; width: 2.2rem; height: 2.2rem; border-radius: .6rem; rotate: -7deg; }
+.guide-nav { margin-left: auto; gap: 1.5rem; }
+.guide-nav a { padding: .8rem 0; font-size: .89rem; font-weight: 650; color: var(--color-muted); }
+.guide-nav a[aria-current], .guide-nav a:hover { text-decoration: underline; text-decoration-color: var(--chilli); text-decoration-thickness: 2px; text-underline-offset: .45rem; color: var(--ink); }
+.guide-wallet { gap: .5rem; min-height: 2.75rem; padding: .4rem 1rem; border: 1px solid var(--ink); border-radius: 2rem; font-weight: 700; font-size: .85rem; }
+.guide-wallet:hover, .guide-wallet[aria-current] { color: white; background: var(--ink); }
+.guide-wallet span { background: #f4bd49; color: var(--ink); border-radius: 50%; padding-inline: .4rem; }
+
+.guide-cover { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(1.8rem, 5vw, 5rem); padding: clamp(.85rem, 2vw, 2rem) 0 clamp(1.75rem, 3.5vw, 3rem); border-bottom: 1px solid var(--ink); }
+.guide-intro { min-width: 0; }
+.guide-edition { gap: .65rem; margin-bottom: 1rem; font: 700 .7rem/1.5 system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; }
+.guide-edition svg { color: var(--chilli); }
+.guide-edition span { color: #8b8f7e; }
+.guide-cover h1 { font-size: clamp(4.6rem, 7.5vw, 7rem); line-height: .91; }
+.guide-cover h1 em { display: block; color: var(--chilli); }
+.guide-description { color: var(--color-muted); max-width: 28rem; line-height: 1.55; margin-top: 1.1rem; font-size: clamp(.97rem, 1.35vw, 1.1rem); }
+.guide-search { gap: .65rem; margin-top: 1.45rem; padding: .32rem .32rem .32rem .85rem; border: 1px solid #777e6f; border-radius: .6rem; background: white; max-width: 31rem; }
+.guide-search:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.guide-search > svg { flex-shrink: 0; }
+.guide-search input { flex: 1; width: 0; min-width: 0; outline: none; font-size: 1rem; }
+.guide-search input::placeholder { color: #5b655e; }
+.guide-search button { gap: .5rem; min-height: 2.85rem; padding: .5rem 1rem; color: white; background: var(--ink); border-radius: .4rem; cursor: pointer; font-weight: 650; }
+.guide-search button:hover { background: var(--color-primary); }
+.guide-shortcuts { flex-wrap: wrap; gap: .1rem 1.3rem; margin-top: .35rem; }
+.guide-shortcuts a { gap: .4rem; min-height: 2.75rem; font-size: .85rem; font-weight: 650; }
+.guide-shortcuts a:first-child { color: var(--color-primary); }
+.guide-shortcuts a:hover, .guide-postcard a:hover { text-decoration: underline; text-underline-offset: .2rem; }
+.guide-postcard { padding: .47rem .47rem 0; margin: 0 .4rem; min-width: 0; border: 1px solid #bfb7a0; background: #fffdf5; transform: rotate(1.4deg); box-shadow: .28rem .32rem 0 #dbd6c3; }
+.guide-postcard img { width: 100%; aspect-ratio: 3/2; object-fit: cover; }
+.guide-postcard figcaption { justify-content: space-between; gap: .5rem; padding-inline: .3rem; }
+.guide-postcard figcaption :is(a,span) { gap: .3rem; font-size: .77rem; min-height: 2.55rem; }
+.guide-postcard figcaption a { font-weight: 700; color: var(--color-primary); }
+.guide-catalogue { padding: 1rem 0 1.5rem; border-bottom: 1px solid var(--ink); }
+.guide-catalogue h1 { font-size: clamp(3.4rem, 6vw, 5.25rem); line-height: 1; }
+.guide-live-search { margin-top: 1rem; max-width: 36rem; }
+.guide-catalogue + .browse-results { margin-top: 1.8rem; }
+.public-site :is(.section-heading,.browse-results-heading) h2 { font-size: clamp(2.15rem, 3.25vw, 3rem); }
+.public-site .category-tiles-section { margin-top: 1.35rem; }
+.public-site .category-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.public-site .category-tile { grid-template-columns: auto 1fr; padding: 1rem 1.55rem 1rem .8rem; border-radius: .55rem; min-height: 5.3rem; }
+.public-site .category-tile-icon { background: transparent; width: 2.2rem; height: 2.2rem; }
+.public-site .category-tile-arrow { right: .55rem; }
+.public-site .browse-wallet { background: #f5e9c5; border-color: #dacb9e; }
+.public-site .browse-wallet-heading > span { background: #e8d8aa; color: var(--ink); }
+.public-site .browse-wallet, .public-site .browse-filters { border-radius: .65rem; }
+.offer-ticket { background: #fffdf7; border: 1px solid var(--color-border); border-top: 3px solid #758872; display: flex; flex-direction: column; border-radius: .55rem; min-width: 0; transition: box-shadow .15s, border-color .15s; }
+.offer-ticket:hover { border-color: #708276; box-shadow: 0 4px 14px #26332512; }
+.ticket-top { justify-content: space-between; padding: .85rem 1rem .55rem; color: #586650; }
+.ticket-top span { gap: .4rem; font-size: .75rem; font-weight: 650; }
+.ticket-body { display: flex; flex-direction: column; flex: 1; padding: 0 1rem; }
+.ticket-body h3 { font-size: 1.12rem; line-height: 1.28; font-weight: 700; overflow-wrap: anywhere; }
+.ticket-benefit { font-family: var(--display); color: var(--chilli); font-size: 1.72rem; line-height: 1.06; margin-top: .55rem; overflow-wrap: anywhere; }
+.ticket-detail { font-size: .84rem; color: var(--color-muted); margin-top: .4rem; }
+.ticket-banks { padding: .85rem 0; margin-top: auto; }
+.ticket-stub { position: relative; justify-content: space-between; flex-wrap: wrap; gap: .35rem; padding: .7rem 0; border-top: 1px dashed #b7b9ab; }
+.ticket-stub::before, .ticket-stub::after { content: ""; position: absolute; top: -.32rem; left: -1.06rem; width: .32rem; height: .64rem; border: 1px solid var(--color-border); border-left: 0; border-radius: 0 1rem 1rem 0; background: var(--paper); }
+.ticket-stub::after { left: auto; right: -1.06rem; transform: rotate(180deg); }
+@media (max-width: 700px) {
+  .guide-masthead { min-height: 3.65rem; gap: 1rem; }
+  .guide-brand { font-size: 1.8rem; }
+  .guide-nav { display: none; }
+  .guide-wallet { margin-left: auto; }
+  .guide-cover { grid-template-columns: 1fr; gap: 1.1rem; padding-top: .5rem; }
+  .guide-cover h1 { font-size: clamp(3.7rem, 12vw, 5.2rem); }
+  .guide-description { margin-top: .85rem; }
+  .guide-edition { margin-bottom: .7rem; }
+  .guide-search { margin-top: 1rem; }
+  .guide-postcard { max-width: 29rem; width: calc(100% - .8rem); justify-self: center; }
+  .guide-postcard img { aspect-ratio: 2.9/1; object-position: center 58%; }
+  .public-site .category-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .public-site .category-tile { padding: .6rem; min-height: 4rem; gap: 0 .4rem; justify-items: start; }
+  .public-site .category-tile-icon { grid-row: 1/span 2; margin: 0; }
+  .public-site .category-tile-arrow { display: none; }
+}
+@media (min-width: 701px) and (max-width: 767px) {
+  .guide-nav { display: none; }
+  .guide-wallet { margin-left: auto; }
+}
+.selected-facets { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.selected-facets button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .4rem .8rem; border: 1px solid #cdbd93; border-radius: .5rem; background: #f5e9c5; font-size: .85rem; font-weight: 650; cursor: pointer; }

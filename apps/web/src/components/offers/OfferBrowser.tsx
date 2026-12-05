@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { AlertCircle, Wallet } from 'lucide-react'
+import { AlertCircle, Wallet, X } from 'lucide-react'
 import type { Bank, Category, Offer } from '@/types'
 import InlineCardManager from '@/components/cards/InlineCardManager'
 import OfferFilters from './OfferFilters'
@@ -7,6 +7,7 @@ import OfferGrid from './OfferGrid'
 import OfferToolbar from './OfferToolbar'
 import CategoryChips from './CategoryChips'
 import { useOfferFilters } from '@/hooks/useOfferFilters'
+import { formatCardTypeName, formatNetworkName } from '@/utils/normalization'
 import { useSelectedCards } from '@/hooks/useSelectedCards'
 
 interface OfferBrowserProps {
@@ -37,6 +38,12 @@ export default function OfferBrowser({
   } = useOfferFilters(offers, selectedCards, { locked })
   const needsCards = filters.myCardsOnly && selectedCards.length === 0
 
+  const selectedFacets = [
+    { key: 'bankSlug', label: !lockedBank && filters.bankSlug && (banks.find((bank) => bank.slug === filters.bankSlug)?.name || filters.bankSlug) },
+    { key: 'cardType', label: filters.cardType && formatCardTypeName(filters.cardType) },
+    { key: 'network', label: filters.network && formatNetworkName(filters.network) },
+  ] as const
+
   return (
     <div className="browse-workspace">
       <aside aria-label="Offer preferences" className="browse-sidebar">
@@ -58,6 +65,15 @@ export default function OfferBrowser({
       </aside>
 
       <div className="min-w-0">
+        {selectedFacets.some(({ label }) => label) && (
+          <div className="selected-facets" role="group" aria-label="Selected card filters">
+            {selectedFacets.map(({ key, label }) => label && (
+              <button key={key} type="button" onClick={() => setFilter(key, null)} aria-label={`Remove ${label} filter`}>
+                {label} <X size={14} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
         {!lockedCategory && (
           <CategoryChips
             categories={categories}
