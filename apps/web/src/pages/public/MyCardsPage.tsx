@@ -101,7 +101,7 @@ export default function MyCardsPage() {
                 className={SELECT_CLASS}
               >
                 <option value="">
-                  {availableCards.length === 0 ? 'No cards available' : 'Choose a card'}
+                  {!bankId ? 'Choose a bank first' : availableCards.length ? 'Choose a card' : 'No cards available'}
                 </option>
                 {availableCards.map((c) => (
                   <option key={c.id} value={c.id}>

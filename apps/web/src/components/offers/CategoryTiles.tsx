@@ -26,7 +26,8 @@ export default function CategoryTiles({ categories, offers }: CategoryTilesProps
   return (
     <section className="category-tiles-section" aria-labelledby="category-tiles-heading">
       <div className="section-heading">
-        <h2 id="category-tiles-heading">Browse card offers by category</h2>
+        <h2 id="category-tiles-heading">Explore by category</h2>
+        <Link to="/offers" className="section-link">All offers <ArrowRight size={15} aria-hidden="true" /></Link>
       </div>
       <ul className="category-tiles">
         {tiles.map((category) => {

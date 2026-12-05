@@ -11,7 +11,7 @@ export default function PageContainer() {
   }, [pathname, hash])
 
   return (
-    <div className="min-h-screen flex flex-col bg-bg-base">
+    <div className="public-site min-h-screen flex flex-col bg-bg-base">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:top-2 focus:left-2 browse-action">Skip to content</a>
       <Header />
       <main id="main-content" className="flex-1 main-content" tabIndex={-1}>

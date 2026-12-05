@@ -5,6 +5,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import App from './app/App'
 import { PublicSnapshotProvider, SNAPSHOT_META_NAME, type PublicSnapshot } from './lib/publicSnapshot'
 import './styles/global.css'
+import './styles/guide.css'
 
 const rootElement = document.getElementById('root')!
 
