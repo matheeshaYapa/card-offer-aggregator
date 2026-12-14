@@ -125,6 +125,8 @@ jobs:
           DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$DEPLOY_HOOK" ]; then
+            # Without the rebuild the sitemap keeps expired offers (410s in Search Console).
+            echo "::warning title=Site not rebuilt::CLOUDFLARE_DEPLOY_HOOK_URL is not set, so the live site and sitemap keep the last build's offers."
             echo "CLOUDFLARE_DEPLOY_HOOK_URL not set — skipping site rebuild."
             echo "Add it: Cloudflare Pages → Settings → Builds & deployments →"
             echo "        Deploy hooks (branch: main), then save the URL as the"
