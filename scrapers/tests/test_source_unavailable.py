@@ -35,3 +35,26 @@ def test_real_page_with_no_offers_is_still_a_failure():
     with pytest.raises(RuntimeError) as info:
         _Scraper([(200, "<html>offers</html>")]).run_checked()
     assert not isinstance(info.value, SourceUnavailableError)
+
+
+def _seylan(html):
+    from src.scrapers.seylan_scraper import SeylanScraper
+
+    scraper = SeylanScraper({"source_url": "https://www.seylan.lk/promotions/cards", "bank_slug": "seylan-bank"})
+    scraper._safe_fetch = lambda url: html
+    return scraper
+
+
+def test_seylan_page_that_is_not_seylans_is_unavailable():
+    page = "<html><head><title>Just a moment...</title></head><body>Checking your browser</body></html>"
+    with pytest.raises(SourceUnavailableError, match="Just a moment"):
+        _seylan(page).run_checked()
+
+
+def test_seylan_own_page_without_cards_is_a_failure():
+    page = "<html><head><title>Promotions</title></head><body><main>New layout</main>" \
+           "<footer>© Seylan Bank PLC. All Rights Reserved</footer></body></html>"
+    with pytest.raises(RuntimeError) as info:
+        _seylan(page).run_checked()
+    assert not isinstance(info.value, SourceUnavailableError)
+    assert "layout may have changed" in str(info.value)

@@ -40,7 +40,7 @@ from bs4 import BeautifulSoup, Tag
 
 from src.extractors.discount_extractor import extract_discount
 from src.models.scraped_offer import ScrapedOffer
-from src.scrapers.base_scraper import BaseScraper
+from src.scrapers.base_scraper import BaseScraper, SourceUnavailableError
 from src.utils.hashing import generate_candidate_hash
 from src.utils.logger import get_logger
 from src.utils.text_cleaner import clean_text, truncate
@@ -68,6 +68,8 @@ class SeylanScraper(BaseScraper):
         if not first_html:
             logger.error("  Seylan: failed to fetch page 1")
             return []
+
+        self._check_listing_page(first_html)
 
         total_pages = self._parse_total_pages(first_html)
         logger.info("  Seylan: %d page(s) to scrape", total_pages)
@@ -203,6 +205,25 @@ class SeylanScraper(BaseScraper):
         )
 
     # ── Helpers ───────────────────────────────────────────────────────────
+
+    def _check_listing_page(self, html: str) -> None:
+        """
+        Page 1 without offer cards is either a page that is not Seylan's
+        (a firewall or challenge page: the bank is unavailable to us) or
+        Seylan's own page in a new layout (the parser needs fixing, so it
+        stays a failure). Seylan's own pages carry its copyright footer.
+        """
+        soup = BeautifulSoup(html, "lxml")
+        if soup.select("div.card"):
+            return
+        title = clean_text(soup.title.get_text()) if soup.title else ""
+        seen = f"page title {title!r}, {len(html):,} bytes"
+        if "Seylan Bank PLC" not in html:
+            raise SourceUnavailableError(
+                f"Seylan answered with a page that is not its offers listing ({seen}); "
+                "the same URL lists offers from a normal connection"
+            )
+        self.flag_issue(f"Seylan's listing page has no offer cards; its layout may have changed ({seen})")
 
     def _safe_fetch(self, url: str) -> str:
         try:
