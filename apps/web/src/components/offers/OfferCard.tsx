@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowUpRight, CalendarDays, MapPin, Tag } from 'lucide-react'
 import type { Offer } from '@/types'
-import { getDaysRemaining, getExpiryLabel } from '@/utils/dateUtils'
+import { getDaysRemaining, getExpiryLabel, isUpcoming } from '@/utils/dateUtils'
 import { getBankTheme } from '@/utils/bankTheme'
 import { getOfferDisplay, getOfferTypes, OFFER_TYPES, parseDiscount } from '@/utils/offerDisplay'
 import { getOfferBanks } from '@/utils/offerMatching'
@@ -29,7 +29,8 @@ export default function OfferCard({ offer, note }: OfferCardProps) {
   const TypeIcon = primaryType ? OFFER_TYPE_ICONS[primaryType] : Tag
 
   const daysLeft = getDaysRemaining(offer.valid_to)
-  const urgentExpiry = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
+  const upcoming = isUpcoming(offer)
+  const urgentExpiry = !upcoming && daysLeft !== null && daysLeft >= 0 && daysLeft <= 7
 
   return (
     <Link
@@ -79,7 +80,7 @@ export default function OfferCard({ offer, note }: OfferCardProps) {
         <div className="ticket-stub">
           <span
             className={`flex items-center gap-1.5 text-xs ${
-              urgentExpiry ? 'text-amber-700 font-semibold' : 'text-muted'
+              upcoming ? 'text-sky-700 font-semibold' : urgentExpiry ? 'text-amber-700 font-semibold' : 'text-muted'
             }`}
           >
             <CalendarDays size={14} aria-hidden="true" />

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { FilterState, Offer, OfferType, SelectedCard, SortOrder } from '@/types'
 import { getOfferBanks, isOfferMatchingCardFilters } from '@/utils/offerMatching'
 import { getOfferTypes, getBenefitValue, OFFER_TYPES } from '@/utils/offerDisplay'
-import { getDaysRemaining } from '@/utils/dateUtils'
+import { getDaysRemaining, isUpcoming } from '@/utils/dateUtils'
 import { normalizeForSearch } from '@/utils/normalization'
 
 const filterParams: Record<keyof FilterState, string> = {
@@ -28,6 +28,7 @@ export const SORT_OPTIONS: { id: SortOrder; label: string }[] = [
 const ENDING_SOON_DAYS = 7
 
 export function isEndingSoon(offer: Offer): boolean {
+  if (isUpcoming(offer)) return false
   const days = getDaysRemaining(offer.valid_to)
   return days !== null && days >= 0 && days <= ENDING_SOON_DAYS
 }
@@ -140,7 +141,13 @@ export function useOfferFilters(offers: Offer[], selectedCards: SelectedCard[], 
   }
 }
 
+/** Sorted as asked, with offers that have not started yet after the ones you can use today. */
 export function sortOffers(offers: Offer[], sort: SortOrder): Offer[] {
+  const sorted = sortWithin(offers, sort)
+  return [...sorted.filter((offer) => !isUpcoming(offer)), ...sorted.filter(isUpcoming)]
+}
+
+function sortWithin(offers: Offer[], sort: SortOrder): Offer[] {
   if (sort === 'recommended') return offers
   const sorted = [...offers]
   if (sort === 'ending') {

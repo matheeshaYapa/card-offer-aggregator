@@ -23,7 +23,7 @@
  *   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, (optional) VITE_APP_BASE_URL
  */
 
-import { sriLankaDate } from '../../src/utils/dateUtils'
+import { latestPublicStart, sriLankaDate } from '../../src/utils/dateUtils'
 
 // ── Minimal ambient types (Cloudflare's build strips these) ────────────────
 declare class HTMLRewriter {
@@ -140,7 +140,7 @@ async function fetchOffer(env: Env, slug: string): Promise<OfferRow | null> {
   const url =
     `${base}/rest/v1/offers?slug=eq.${encodeURIComponent(slug)}` +
     `&status=eq.approved&is_active=eq.true&limit=1` +
-    `&and=(or(valid_from.is.null,valid_from.lte.${today}),or(valid_to.is.null,valid_to.gte.${today}))` +
+    `&and=(or(valid_from.is.null,valid_from.lte.${latestPublicStart()}),or(valid_to.is.null,valid_to.gte.${today}))` +
     `&select=${encodeURIComponent(OFFER_SELECT)}`
   const resp = await fetch(url, {
     headers: { apikey: env.VITE_SUPABASE_ANON_KEY, authorization: `Bearer ${env.VITE_SUPABASE_ANON_KEY}` },
@@ -177,7 +177,7 @@ export async function findSuccessor(env: Env, slug: string): Promise<string | nu
   const like = await fetch(
     `${base}/rest/v1/offers?slug=like.${encodeURIComponent(stem.replace(/[*%_]/g, ''))}*` +
       `&status=eq.approved&is_active=eq.true` +
-      `&and=(or(valid_from.is.null,valid_from.lte.${today}),or(valid_to.is.null,valid_to.gte.${today}))` +
+      `&and=(or(valid_from.is.null,valid_from.lte.${latestPublicStart()}),or(valid_to.is.null,valid_to.gte.${today}))` +
       `&select=slug&order=published_at.asc&limit=5`,
     { headers },
   )

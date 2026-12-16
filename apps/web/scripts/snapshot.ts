@@ -13,7 +13,7 @@ import { createClient } from '@supabase/supabase-js'
 import { loadEnv } from 'vite'
 import { OFFER_SELECT } from '../src/lib/supabase/offerSelect'
 import { slimForSnapshot, type PublicSnapshot } from '../src/lib/snapshotData'
-import { sriLankaDate } from '../src/utils/dateUtils'
+import { latestPublicStart, sriLankaDate } from '../src/utils/dateUtils'
 import { publicLocations } from '../src/utils/travel'
 import type { Destination, Hotel } from '../src/types'
 
@@ -40,7 +40,7 @@ export async function loadSnapshot(root: string): Promise<PublicSnapshot> {
       .select(OFFER_SELECT)
       .eq('status', 'approved')
       .eq('is_active', true)
-      .or(`valid_from.is.null,valid_from.lte.${today}`)
+      .or(`valid_from.is.null,valid_from.lte.${latestPublicStart()}`)
       .or(`valid_to.is.null,valid_to.gte.${today}`)
       .order('is_featured', { ascending: false })
       .order('published_at', { ascending: false, nullsFirst: false })

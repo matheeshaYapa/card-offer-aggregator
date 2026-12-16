@@ -13,7 +13,7 @@ import {
 import MetaTags from '@/components/seo/MetaTags'
 import { OfferStructuredData, BreadcrumbStructuredData } from '@/components/seo/StructuredData'
 import Badge from '@/components/common/Badge'
-import { formatDate, getExpiryLabel } from '@/utils/dateUtils'
+import { formatDate, getExpiryLabel, isUpcoming } from '@/utils/dateUtils'
 import { formatNetworkName, formatCardTypeName } from '@/utils/normalization'
 import { getOfferBySlug } from '@/lib/supabase/queries/offers'
 import type { Offer } from '@/types'
@@ -208,7 +208,11 @@ export default function OfferDetailsPage() {
               <div>
                 <p className="text-xs text-muted">Validity</p>
                 <p className="text-sm font-medium text-content">{expiryLabel}</p>
-                {offer!.valid_from && (
+                {offer!.valid_from && isUpcoming(offer!) ? (
+                  <p className="text-xs text-sky-700 font-semibold">
+                    Not started yet: valid {formatDate(offer!.valid_from)} to {formatDate(offer!.valid_to)}
+                  </p>
+                ) : offer!.valid_from && (
                   <p className="text-xs text-muted">From {formatDate(offer!.valid_from)}</p>
                 )}
               </div>

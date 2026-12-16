@@ -1,7 +1,7 @@
 import type { Bank, Category, Offer } from '@/types'
 import { getOfferBanks } from './offerMatching'
 import { getOfferTypes } from './offerDisplay'
-import { getDaysRemaining } from './dateUtils'
+import { getDaysRemaining, isUpcoming } from './dateUtils'
 
 export interface Ranked<T> {
   item: T
@@ -45,7 +45,7 @@ export function getOfferStats(offers: Offer[]): OfferStats {
     if (types.includes('installment')) installmentCount++
     if (types.includes('cashback')) cashbackCount++
     const days = getDaysRemaining(offer.valid_to)
-    if (days !== null && days >= 0 && days <= 7) endingThisWeek++
+    if (days !== null && days >= 0 && days <= 7 && !isUpcoming(offer)) endingThisWeek++
     const cardTypes = new Set((offer.offer_bank_rules ?? []).map((rule) => rule.card_type ?? 'any'))
     if (cardTypes.size === 1 && cardTypes.has('credit')) creditOnly++
     if (cardTypes.has('debit') || cardTypes.has('any')) debitEligible++

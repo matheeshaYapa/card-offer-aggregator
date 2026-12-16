@@ -1,7 +1,7 @@
 import { supabase } from '../client'
 import type { Offer } from '@/types'
 import { isOfferMatchingBankSlug } from '@/utils/offerMatching'
-import { sriLankaDate } from '@/utils/dateUtils'
+import { latestPublicStart, sriLankaDate } from '@/utils/dateUtils'
 import { getCategoryBySlug } from './categories'
 import { OFFER_SELECT } from '../offerSelect'
 
@@ -11,7 +11,7 @@ function publicOffersQuery(today: string) {
     .select(OFFER_SELECT)
     .eq('status', 'approved')
     .eq('is_active', true)
-    .or(`valid_from.is.null,valid_from.lte.${today}`)
+    .or(`valid_from.is.null,valid_from.lte.${latestPublicStart()}`)
     .or(`valid_to.is.null,valid_to.gte.${today}`)
 }
 

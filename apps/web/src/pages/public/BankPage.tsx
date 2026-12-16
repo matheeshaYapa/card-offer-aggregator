@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Building2, CalendarClock, ExternalLink, Flame, Hourglass, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, CalendarClock, CalendarPlus, ExternalLink, Flame, Hourglass, Sparkles } from 'lucide-react'
 import MetaTags from '@/components/seo/MetaTags'
 import { BreadcrumbStructuredData, OfferListStructuredData } from '@/components/seo/StructuredData'
 import FaqSection from '@/components/seo/FaqSection'
@@ -16,6 +16,7 @@ import { getOfferStats, listJoin } from '@/utils/offerStats'
 import { bankFullLabel, bankSearchName } from '@/utils/bankNames'
 import { getCategoryMeta } from '@/utils/categoryMeta'
 import { formatNetworkName } from '@/utils/normalization'
+import { isUpcoming } from '@/utils/dateUtils'
 import { canonicalUrl, monthYear, SITE_URL } from '@/utils/seo'
 import { getBankTheme } from '@/utils/bankTheme'
 import { bankCategoryPages, bankCategoryPath, merchantPageFor, merchantPages, merchantPath } from '@/utils/landingPages'
@@ -73,7 +74,8 @@ export default function BankPage() {
       return published && reference - published <= NEW_DAYS * 86400000
     }), 'newest')
     const ending = sortOffers(bankOffers.filter(isEndingSoon), 'ending')
-    return { biggest, fresh, ending, cards: cardBreakdown(bankOffers, bankSlug), merchants: topMerchants(biggest.length ? biggest : bankOffers) }
+    const upcoming = bankOffers.filter(isUpcoming).sort((a, b) => (a.valid_from ?? '').localeCompare(b.valid_from ?? ''))
+    return { biggest, fresh, ending, upcoming, cards: cardBreakdown(bankOffers, bankSlug), merchants: topMerchants(biggest.length ? biggest : bankOffers) }
   }, [bankOffers, bankSlug, reference])
 
   if (!loading && !bank) {
@@ -178,6 +180,7 @@ export default function BankPage() {
                 {topSaving > 0 && <div><dt>Top saving</dt><dd>{topSaving}%</dd></div>}
                 <div><dt>New this week</dt><dd>{sections.fresh.length}</dd></div>
                 <div><dt>Ending in 7 days</dt><dd>{sections.ending.length}</dd></div>
+                {sections.upcoming.length > 0 && <div><dt>Starting soon</dt><dd>{sections.upcoming.length}</dd></div>}
               </dl>
             )}
             {bank?.website_url && (
@@ -248,6 +251,12 @@ export default function BankPage() {
           title={<><Hourglass size={22} aria-hidden="true" className="text-amber-600" /> {name} offers ending in 7 days</>}
           offers={sections.ending}
           viewAll={{ href: `${base}?ending=true#all-offers`, label: `See all ${sections.ending.length}` }}
+        />
+
+        <OfferRail
+          id="starting-soon"
+          title={<><CalendarPlus size={22} aria-hidden="true" className="text-sky-700" /> Coming up: {name} offers starting soon</>}
+          offers={sections.upcoming}
         />
 
         <section id="all-offers" className="bank-section scroll-mt-24" aria-labelledby="all-offers-heading">
