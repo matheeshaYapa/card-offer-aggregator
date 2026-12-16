@@ -347,3 +347,17 @@ html {
 .bank-related a { color: var(--color-primary); font-weight: 650; }
 .seo-copy p + p { margin-top: .75rem; }
 .seo-copy a { color: var(--color-primary); font-weight: 650; text-decoration: underline; text-underline-offset: .2rem; }
+
+/* ── Merchant pages ─────────────────────────────────────────────────────── */
+.merchant-compare-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: .9rem; background: #fff; }
+.merchant-compare { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.merchant-compare th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--color-muted); padding: .7rem .9rem; border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+.merchant-compare td { padding: .7rem .9rem; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.merchant-compare tr:last-child td { border-bottom: 0; }
+.merchant-compare td:nth-child(3), .merchant-compare td:nth-child(4) { white-space: nowrap; }
+.merchant-compare .section-link { min-height: 0; }
+.merchant-letters { position: sticky; top: 4rem; z-index: 5; display: flex; flex-wrap: wrap; gap: .25rem; margin-top: 1.25rem; padding: .5rem 0; background: var(--color-surface, #fbf8f1); }
+.merchant-letters a { display: grid; place-items: center; min-width: 2rem; height: 2rem; border-radius: .5rem; font-weight: 700; border: 1px solid var(--color-border); background: #fff; }
+.merchant-letters a:hover { border-color: var(--color-content); }
+.merchant-filter { display: flex; align-items: center; padding: .55rem .85rem; }
+.merchant-filter input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; }

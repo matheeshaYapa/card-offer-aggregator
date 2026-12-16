@@ -10,6 +10,8 @@ import { usePublicSnapshot } from '@/lib/publicSnapshot'
 import { getCategoryMeta } from '@/utils/categoryMeta'
 import { bankLabel, getOfferStats, listJoin } from '@/utils/offerStats'
 import { canonicalUrl, monthYear, SITE_URL } from '@/utils/seo'
+import { bankSearchName } from '@/utils/bankNames'
+import { bankCategoryPages, bankCategoryPath, merchantPages, merchantPath } from '@/utils/landingPages'
 
 /** SEO copy per category slug. Natural language — no stuffing. */
 const CATEGORY_DESCRIPTIONS: Record<string, string> = {
@@ -47,6 +49,11 @@ export default function CategoryPage() {
     [offers, categorySlug],
   )
   const stats = useMemo(() => getOfferStats(categoryOffers), [categoryOffers])
+  const byBank = useMemo(() => bankCategoryPages(offers).filter(({ category: c }) => c.slug === categorySlug), [offers, categorySlug])
+  const merchants = useMemo(
+    () => merchantPages(offers).filter(({ offers: list }) => list.some((offer) => offer.category?.slug === categorySlug)).slice(0, 24),
+    [offers, categorySlug],
+  )
 
   if (!loading && !category) {
     return (
@@ -142,6 +149,36 @@ export default function CategoryPage() {
           reload={() => void reload()}
           lockedCategory={categorySlug}
         />
+
+        {byBank.length > 0 && (
+          <section className="bank-section" aria-labelledby="by-bank">
+            <h2 id="by-bank">{catName} offers by bank</h2>
+            <ul className="bank-tiles">
+              {byBank.map(({ bank, offers: list }) => (
+                <li key={bank.slug}>
+                  <Link to={bankCategoryPath(bank.slug, categorySlug)}>
+                    <span>{bankSearchName(bank).name} {catName.toLowerCase()} offers<small>{list.length} offers</small></span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {merchants.length > 3 && (
+          <section className="bank-section" aria-labelledby="merchants">
+            <h2 id="merchants">Popular {catName.toLowerCase()} merchants</h2>
+            <ul className="bank-merchants">
+              {merchants.map((page) => (
+                <li key={page.slug}>
+                  <Link to={merchantPath(page.slug)}><span>{page.name}</span><small>{page.offers.length} offers</small></Link>
+                </li>
+              ))}
+            </ul>
+            <p className="bank-related"><Link to="/merchants">All merchants A–Z</Link></p>
+          </section>
+        )}
 
         <FaqSection title={`${catName} card offers: common questions`} items={faq} />
       </div>

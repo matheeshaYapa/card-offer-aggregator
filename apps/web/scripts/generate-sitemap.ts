@@ -9,6 +9,7 @@ import { loadEnv } from 'vite'
 import { loadSnapshot, readWrittenSnapshot } from './snapshot'
 import { getOfferStats } from '../src/utils/offerStats'
 import { travelPaths } from '../src/utils/travel'
+import { landingPaths } from '../src/utils/landingPages'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
@@ -27,6 +28,7 @@ const paths = [
   ...stats.topCategories.map(({ item }) => `/category/${item.slug}`),
   ...snapshot.offers.map(({ slug }) => `/offer/${slug}`),
   ...travelPaths(snapshot.offers, snapshot.destinations, snapshot.hotels),
+  ...landingPaths(snapshot.offers),
 ]
 
 if (builtSnapshot) {

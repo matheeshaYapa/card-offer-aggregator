@@ -8,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadSnapshot, writeSnapshot } from './snapshot'
 import { travelPaths } from '../src/utils/travel'
+import { landingPaths } from '../src/utils/landingPages'
 import { OFFERS_PER_PAGE, offerPagePath } from '../src/utils/offerPagination'
 import { slimForSnapshot, SNAPSHOT_META_NAME, type PublicSnapshot } from '../src/lib/snapshotData'
 
@@ -37,6 +38,7 @@ const routes = [
   ...snapshot.categories.map(({ slug }) => `/category/${slug}`),
   ...snapshot.offers.map(({ slug }) => `/offer/${slug}`),
   ...travelPaths(snapshot.offers, snapshot.destinations, snapshot.hotels),
+  ...landingPaths(snapshot.offers),
 ]
 
 // Dynamically import the SSR bundle built by `vite build --ssr`

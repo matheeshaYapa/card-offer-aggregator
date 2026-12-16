@@ -24,6 +24,8 @@ import { getOfferBanks } from '@/utils/offerMatching'
 import { usePublicSnapshot } from '@/lib/publicSnapshot'
 import { usePublicBrowseData } from '@/hooks/usePublicBrowseData'
 import OfferCard from '@/components/offers/OfferCard'
+import { bankCategoryPages, bankCategoryPath, merchantPageFor, merchantPages, merchantPath } from '@/utils/landingPages'
+import { bankSearchName } from '@/utils/bankNames'
 
 /** Up to `limit` other offers: same merchant first, then same category and bank, then same category. */
 function relatedOffers(offer: Offer, all: Offer[], limit = 6): Offer[] {
@@ -66,6 +68,18 @@ export default function OfferDetailsPage() {
   }, [offerSlug])
 
   const related = useMemo(() => (offer ? relatedOffers(offer, allOffers) : []), [offer, allOffers])
+  const landing = useMemo(() => {
+    if (!offer) return []
+    const links: { to: string; label: string }[] = []
+    const merchant = merchantPageFor(offer, merchantPages(allOffers))
+    if (merchant) links.push({ to: merchantPath(merchant.slug), label: `All ${merchant.offers.length} ${merchant.name} offers` })
+    const pairs = bankCategoryPages(allOffers)
+    for (const bank of getOfferBanks(offer)) {
+      const pair = pairs.find((p) => p.bank.slug === bank.slug && p.category.slug === offer.category?.slug)
+      if (pair) links.push({ to: bankCategoryPath(bank.slug, pair.category.slug), label: `${bankSearchName(bank).name} ${pair.category.name.toLowerCase()} offers` })
+    }
+    return links
+  }, [offer, allOffers])
 
   if (offer === undefined && !fetchError) {
     return (
@@ -279,6 +293,14 @@ export default function OfferDetailsPage() {
             </div>
           )}
         </div>
+
+        {landing.length > 0 && (
+          <nav className="bank-related mt-6" aria-label="More offers like this">
+            {landing.map(({ to, label }, index) => (
+              <span key={to}>{index > 0 && ' · '}<Link to={to}>{label}</Link></span>
+            ))}
+          </nav>
+        )}
 
         {related.length > 0 && (
           <section className="mt-8" aria-labelledby="related-heading">

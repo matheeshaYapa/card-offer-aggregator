@@ -10,6 +10,9 @@ import MyCardsPage from '@/pages/public/MyCardsPage'
 import OfferDetailsPage from '@/pages/public/OfferDetailsPage'
 import BankPage from '@/pages/public/BankPage'
 import CategoryPage from '@/pages/public/CategoryPage'
+import BankCategoryPage from '@/pages/public/BankCategoryPage'
+import MerchantPage from '@/pages/public/MerchantPage'
+import MerchantIndexPage from '@/pages/public/MerchantIndexPage'
 import TravelPage from '@/pages/public/TravelPage'
 import TravelDestinationPage from '@/pages/public/TravelDestinationPage'
 import NotFoundPage from '@/pages/public/NotFoundPage'
@@ -52,6 +55,9 @@ export default function App() {
         <Route path="/my-cards" element={<MyCardsPage />} />
         <Route path="/offer/:offerSlug" element={<OfferDetailsPage />} />
         <Route path="/bank/:bankSlug" element={<BankPage />} />
+        <Route path="/bank/:bankSlug/:categorySlug" element={<BankCategoryPage />} />
+        <Route path="/merchants" element={<MerchantIndexPage />} />
+        <Route path="/merchant/:merchantSlug" element={<MerchantPage />} />
         <Route path="/category/:categorySlug" element={<CategoryPage />} />
         <Route path="/travel" element={<TravelPage />} />
         <Route path="/travel/:destinationSlug" element={<TravelDestinationPage />} />

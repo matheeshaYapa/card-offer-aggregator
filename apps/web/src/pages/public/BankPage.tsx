@@ -18,6 +18,7 @@ import { getCategoryMeta } from '@/utils/categoryMeta'
 import { formatNetworkName } from '@/utils/normalization'
 import { canonicalUrl, monthYear, SITE_URL } from '@/utils/seo'
 import { getBankTheme } from '@/utils/bankTheme'
+import { bankCategoryPages, bankCategoryPath, merchantPageFor, merchantPages, merchantPath } from '@/utils/landingPages'
 import type { Offer } from '@/types'
 
 /** One paragraph about each bank's card programme. Natural language, no stuffing. */
@@ -56,6 +57,10 @@ export default function BankPage() {
     [offers, bankSlug],
   )
   const stats = useMemo(() => getOfferStats(bankOffers), [bankOffers])
+  const landing = useMemo(() => ({
+    categories: new Set(bankCategoryPages(offers).filter(({ bank: b }) => b.slug === bankSlug).map(({ category: c }) => c.slug)),
+    merchants: merchantPages(offers),
+  }), [offers, bankSlug])
   const allStats = useMemo(() => getOfferStats(offers), [offers])
   const bankCounts = Object.fromEntries(allStats.topBanks.map(({ item, count }) => [item.slug, count]))
 
@@ -197,7 +202,10 @@ export default function BankPage() {
                 const { icon: Icon, iconColor } = getCategoryMeta(item.slug)
                 return (
                   <li key={item.slug}>
-                    <Link to={`${base}?category=${item.slug}#all-offers`} onClick={scrollToOffers}>
+                    <Link
+                      to={landing.categories.has(item.slug) ? bankCategoryPath(bankSlug, item.slug) : `${base}?category=${item.slug}#all-offers`}
+                      onClick={landing.categories.has(item.slug) ? undefined : scrollToOffers}
+                    >
                       <span className={`bank-tile-icon ${iconColor}`}><Icon size={18} aria-hidden="true" /></span>
                       <span>{item.name}<small>{n} {n === 1 ? 'offer' : 'offers'}</small></span>
                     </Link>
@@ -259,14 +267,17 @@ export default function BankPage() {
           <section className="bank-section" aria-labelledby="top-merchants">
             <h2 id="top-merchants">Top merchants with {name} offers</h2>
             <ul className="bank-merchants">
-              {sections.merchants.map(({ name: merchant, offer, benefit }) => (
+              {sections.merchants.map(({ name: merchant, offer, benefit }) => {
+                const page = merchantPageFor(offer, landing.merchants)
+                return (
                 <li key={offer.id}>
-                  <Link to={`/offer/${offer.slug}`}>
+                  <Link to={page ? merchantPath(page.slug) : `/offer/${offer.slug}`}>
                     <span>{merchant}</span>
                     <small>{offer.discount_text || benefit}</small>
                   </Link>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </section>
         )}
