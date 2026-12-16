@@ -195,3 +195,4 @@ a:hover .map-bubble, a:focus-visible .map-bubble, .map-bubble.is-active { fill: 
   .travel-place { grid-template-columns: 1fr; }
   .travel-place-map { display: none; }
 }
+.public-site .bank-section > h2 { font-family: var(--display); font-weight: 400; letter-spacing: -.027em; font-size: clamp(1.6rem, 3vw, 2.1rem); }
