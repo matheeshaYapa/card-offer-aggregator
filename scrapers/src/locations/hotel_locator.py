@@ -60,6 +60,7 @@ _STAY_WORDS = re.compile(
     r"manor|mansion|estate|eco|spa|beach house|boutique|reach|palace|cottages?|"
     r"wild|sanctuary|stays?)\b", re.I)
 _CHAIN = re.compile(r"\bhotels\b|resorts (?:and|&) spas|group of hotels|^(?!.*\bby\b).*\bcollection\b", re.I)
+_PLURAL_RESORTS = re.compile(r"\bresorts\b", re.I)
 # Not a hotel name at all: a slogan or a payment plan the parser took as the title.
 _NOT_A_NAME = re.compile(
     r"%|\b(?:months?|instal+ments?|interest|settlement|transactions?|getaway|destination|"
@@ -97,7 +98,8 @@ class Destination:
 
 def match_places(text: str, destinations: list[Destination]) -> list[Destination]:
     """Destinations named in text, longest spelling first ("galle face" beats "galle")."""
-    text = _BANK_NOISE.sub(" ", text.lower())
+    # Split words a scraper glued together: "ThalpeEra Beach" → "Thalpe Era Beach".
+    text = _BANK_NOISE.sub(" ", re.sub(r"([a-z])([A-Z])", r"\1 \2", text).lower())
     spans: list[tuple[int, int, Destination]] = []
     for dest in destinations:
         for alias in {dest.name.lower(), *dest.aliases}:
@@ -206,7 +208,11 @@ def decide(name: str, text: str, destinations: list[Destination],
     [] when it found nothing.
     """
     kind = classify(name)
-    named = match_places(text, destinations)
+    in_name = match_places(name, destinations)
+    # A place in the hotel's own name beats one mentioned elsewhere in the offer.
+    named = in_name or match_places(text, destinations)
+    if kind == "hotel" and (len(in_name) > 1 or (_PLURAL_RESORTS.search(name) and not in_name)):
+        kind = "chain"   # "Apa Villa Thalpe … Lotus Estate Colombo", "Uga Resorts"
     place_words = {w for d in named for alias in (d.name.lower(), *d.aliases) for w in alias.split()}
 
     if kind == "other":

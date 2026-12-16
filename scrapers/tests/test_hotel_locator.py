@@ -99,3 +99,19 @@ def test_names_that_are_not_hotels():
     assert classify("Epic Collection") == "chain"
     assert hotel_name("Up to 25% off for dine-in @ Hilton Colombo") == "Hilton Colombo"
     assert hotel_name("Relax at Anantaya Resorts and Spa") == "Anantaya Resorts and Spa"
+
+
+def test_several_places_in_one_name_is_a_chain():
+    d = decide("Apa Villa GalleEra Beach ThalpeLotus Estate ColomboJoe", "", DESTS, None)
+    assert d.kind == "chain" and d.review_status == "needs_review"
+    assert {l.destination_id for l in d.locations} == {"g", "c"}
+
+
+def test_plural_resorts_without_a_place_is_a_chain():
+    assert decide("Uga Resorts", "Uga Resorts in Weligama", DESTS, None).kind == "chain"
+    assert decide("Joes Resorts Galle", "", DESTS, None).kind == "hotel"
+
+
+def test_place_in_the_name_beats_the_description():
+    d = decide("Amaara Sky Hotel - Kandy", "Amaara Sky Hotel - Kandy. Also try Ella", DESTS, None)
+    assert d.locations[0].destination_id == "k"
