@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Compass, Search, Wallet } from 'lucide-react'
+import { BedDouble, Compass, Search, Wallet } from 'lucide-react'
 import { useSelectedCards } from '@/hooks/useSelectedCards'
 
 export default function BottomNav() {
@@ -26,6 +26,13 @@ export default function BottomNav() {
         }>
           <Search size={20} />
           <span>All offers</span>
+        </NavLink>
+
+        <NavLink to="/travel" className={({ isActive }) =>
+          `flex-1 flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${isActive ? 'text-primary bg-primary/5' : 'text-muted'}`
+        }>
+          <BedDouble size={20} />
+          <span>Hotels</span>
         </NavLink>
 
         <NavLink

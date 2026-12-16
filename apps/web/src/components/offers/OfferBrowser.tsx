@@ -20,6 +20,8 @@ interface OfferBrowserProps {
   /** Fix the bank or category for landing pages; the matching control is hidden. */
   lockedBank?: string
   lockedCategory?: string
+  /** Extra line per card (travel pages: town and distance). */
+  cardNote?: (offer: Offer) => string | undefined
 }
 
 /**
@@ -28,7 +30,7 @@ interface OfferBrowserProps {
  * All state lives in the URL, so filtered views can be shared and bookmarked.
  */
 export default function OfferBrowser({
-  offers, banks, categories, loading, error, reload, lockedBank, lockedCategory,
+  offers, banks, categories, loading, error, reload, lockedBank, lockedCategory, cardNote,
 }: OfferBrowserProps) {
   const { selectedCards, removeCard } = useSelectedCards()
   const locked = { ...(lockedBank && { bankSlug: lockedBank }), ...(lockedCategory && { categorySlug: lockedCategory }) }
@@ -113,6 +115,7 @@ export default function OfferBrowser({
             loading={loading}
             showCount={false}
             compact
+            cardNote={cardNote}
             emptyAction={activeFilterCount > 0 ? resetFilters : undefined}
           />
         )}

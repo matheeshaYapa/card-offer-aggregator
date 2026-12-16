@@ -14,6 +14,7 @@ export default function Header() {
         <nav aria-label="Main navigation" className="guide-nav">
           <NavLink to="/" end>Discover</NavLink>
           <NavLink to="/offers">All offers</NavLink>
+          <NavLink to="/travel">Hotels by place</NavLink>
         </nav>
         <NavLink to="/my-cards" className="guide-wallet">
           <Wallet size={16} aria-hidden="true" /> My cards

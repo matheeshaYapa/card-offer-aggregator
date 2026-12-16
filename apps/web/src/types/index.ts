@@ -91,6 +91,46 @@ export interface Offer {
   category?: Category | null
   offer_bank_rules?: OfferBankRule[]
   offer_cards?: OfferCard[]
+  /** The hotel a travel offer is for (migration 014). */
+  hotel_id?: string | null
+}
+
+// ── Travel by destination (migration 014) ──────────────────────────────────
+export type TravelRegion =
+  | 'colombo' | 'south-coast' | 'hill-country' | 'cultural-triangle'
+  | 'east-coast' | 'deep-south' | 'north-west'
+
+export interface Destination {
+  id: string
+  slug: string
+  name: string
+  region: TravelRegion
+  latitude: number
+  longitude: number
+  aliases?: string[]
+}
+
+export interface HotelLocation {
+  id: string
+  hotel_id: string
+  label: string | null
+  latitude: number
+  longitude: number
+  destination_id: string | null
+  address?: string | null
+  google_place_id?: string | null
+  source: 'text' | 'google' | 'admin'
+  confidence: number | null
+}
+
+export interface Hotel {
+  id: string
+  name: string
+  name_keys?: string[]
+  kind: 'hotel' | 'chain' | 'other'
+  review_status?: 'auto' | 'needs_review' | 'confirmed'
+  review_note?: string | null
+  hotel_locations: HotelLocation[]
 }
 
 export type CandidateStatus = 'pending' | 'approved' | 'rejected' | 'duplicate'

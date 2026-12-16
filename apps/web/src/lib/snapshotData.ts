@@ -9,7 +9,7 @@
  * browser's first render matches the HTML exactly. Pages then refresh from
  * Supabase in the background (usePublicBrowseData).
  */
-import type { Bank, Category, Offer } from '@/types'
+import type { Bank, Category, Destination, Hotel, Offer } from '@/types'
 
 export interface PublicSnapshot {
   /** ISO date-time the snapshot was taken. */
@@ -17,6 +17,9 @@ export interface PublicSnapshot {
   offers: Offer[]
   banks: Bank[]
   categories: Category[]
+  /** Travel by destination (migration 014). Absent in older snapshots. */
+  destinations?: Destination[]
+  hotels?: Hotel[]
 }
 
 export const SNAPSHOT_META_NAME = 'cardpromo-snapshot'

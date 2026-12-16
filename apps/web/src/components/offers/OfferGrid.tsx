@@ -12,6 +12,8 @@ interface OfferGridProps {
   showCount?: boolean
   compact?: boolean
   emptyAction?: () => void
+  /** Extra line per card, e.g. the hotel's town and distance on travel pages. */
+  cardNote?: (offer: Offer) => string | undefined
 }
 
 function SkeletonCard() {
@@ -38,6 +40,7 @@ export default function OfferGrid({
   showCount = true,
   compact = false,
   emptyAction,
+  cardNote,
 }: OfferGridProps) {
   const [visible, setVisible] = useState(PAGE_SIZE)
   const { pathname, search } = useLocation()
@@ -78,7 +81,7 @@ export default function OfferGrid({
           <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${compact ? 'xl:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-4'}`}>
             {loading
               ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
-              : shown.map((offer) => <OfferCard key={offer.id} offer={offer} />)}
+              : shown.map((offer) => <OfferCard key={offer.id} offer={offer} note={cardNote?.(offer)} />)}
           </div>
 
           {!loading && remaining > 0 && (

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import MetaTags from '@/components/seo/MetaTags'
 import { BreadcrumbStructuredData, OfferListStructuredData } from '@/components/seo/StructuredData'
 import FaqSection from '@/components/seo/FaqSection'
@@ -125,6 +125,13 @@ export default function CategoryPage() {
             )}
           </div>
         </header>
+
+        {categorySlug === 'travel' && (
+          <Link to="/travel" className="travel-cta">
+            <strong>Planning a trip?</strong> See hotel offers by destination: Ella, Galle, Sigiriya and more
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        )}
 
         <OfferBrowser
           offers={offers}

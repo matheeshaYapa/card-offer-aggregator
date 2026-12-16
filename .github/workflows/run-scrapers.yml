@@ -111,6 +111,21 @@ jobs:
           python cleanup_expired.py
           echo "=== Cleanup finished ($(date -u '+%Y-%m-%dT%H:%M:%SZ')) ==="
 
+      # ── 5b2. Find hotel locations for new travel offers ─────────────────
+      # Places each new hotel once (offer text + Google Places when the
+      # GOOGLE_PLACES_API_KEY secret is set) so /travel/<destination> pages
+      # include it. A failure here never blocks the site rebuild.
+      - name: Find hotel locations
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+        run: |
+          cd scrapers
+          python resolve_hotel_locations.py
+
       # ── 5c. Trigger site rebuild (Cloudflare Pages deploy hook) ───────────
       # Rebuilds the public site even when some sources fail so that:
       #   • newly auto-published offers get their own prerendered page with the

@@ -14,6 +14,8 @@ import { loadEnv } from 'vite'
 import { OFFER_SELECT } from '../src/lib/supabase/offerSelect'
 import { slimForSnapshot, type PublicSnapshot } from '../src/lib/snapshotData'
 import { sriLankaDate } from '../src/utils/dateUtils'
+import { publicLocations } from '../src/utils/travel'
+import type { Destination, Hotel } from '../src/types'
 
 const PAGE_SIZE = 250
 
@@ -55,7 +57,18 @@ export async function loadSnapshot(root: string): Promise<PublicSnapshot> {
   if (banks.error) throw banks.error
   if (categories.error) throw categories.error
 
+  // Travel pages are optional: before migration 014 the tables do not exist.
+  const [destinations, hotels] = await Promise.all([
+    client.from('destinations').select('id, slug, name, region, latitude, longitude').eq('is_active', true).order('name'),
+    client.from('hotels').select('id, name, kind, review_status, hotel_locations(id, hotel_id, label, latitude, longitude, destination_id, source, confidence)').neq('kind', 'other').order('name'),
+  ])
+  if (destinations.error || hotels.error) {
+    console.warn(`Travel data unavailable (${(destinations.error ?? hotels.error)?.message}); /travel pages are skipped.`)
+  }
+
   return {
+    destinations: destinations.error ? [] : destinations.data as Destination[],
+    hotels: hotels.error ? [] : publicLocations(hotels.data as Hotel[]),
     generatedAt: new Date().toISOString(),
     offers,
     banks: banks.data as PublicSnapshot['banks'],

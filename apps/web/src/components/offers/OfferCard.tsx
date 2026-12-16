@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowUpRight, CalendarDays, Tag } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, MapPin, Tag } from 'lucide-react'
 import type { Offer } from '@/types'
 import { getDaysRemaining, getExpiryLabel } from '@/utils/dateUtils'
 import { getBankTheme } from '@/utils/bankTheme'
@@ -10,9 +10,10 @@ import { OFFER_TYPE_ICONS } from './OfferToolbar'
 
 interface OfferCardProps {
   offer: Offer
+  note?: string
 }
 
-export default function OfferCard({ offer }: OfferCardProps) {
+export default function OfferCard({ offer, note }: OfferCardProps) {
   const { pathname, search } = useLocation()
   const category = offer.category
   const uniqueBanks = getOfferBanks(offer)
@@ -42,6 +43,7 @@ export default function OfferCard({ offer }: OfferCardProps) {
       </div>
       <div className="ticket-body">
         <h3>{headline}</h3>
+        {note && <p className="ticket-place"><MapPin size={13} aria-hidden="true" />{note}</p>}
         <p className="ticket-benefit">{big} {small}</p>
         {detail && detail.toLowerCase() !== offer.discount_text?.toLowerCase() && (
           <p className="ticket-detail line-clamp-2">{detail}</p>

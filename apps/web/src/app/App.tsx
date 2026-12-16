@@ -10,6 +10,8 @@ import MyCardsPage from '@/pages/public/MyCardsPage'
 import OfferDetailsPage from '@/pages/public/OfferDetailsPage'
 import BankPage from '@/pages/public/BankPage'
 import CategoryPage from '@/pages/public/CategoryPage'
+import TravelPage from '@/pages/public/TravelPage'
+import TravelDestinationPage from '@/pages/public/TravelDestinationPage'
 import NotFoundPage from '@/pages/public/NotFoundPage'
 
 // ── Admin layout (lazy) ───────────────────────────────────────────────────
@@ -25,6 +27,7 @@ const AdminOffersPage            = lazy(() => import('@/pages/admin/AdminOffersP
 const AdminOfferFormPage         = lazy(() => import('@/pages/admin/AdminOfferFormPage'))
 const AdminScrapedCandidatesPage = lazy(() => import('@/pages/admin/AdminScrapedCandidatesPage'))
 const AdminScrapeRunsPage        = lazy(() => import('@/pages/admin/AdminScrapeRunsPage'))
+const AdminHotelsPage            = lazy(() => import('@/pages/admin/AdminHotelsPage'))
 
 function AdminSpinner() {
   return (
@@ -50,6 +53,8 @@ export default function App() {
         <Route path="/offer/:offerSlug" element={<OfferDetailsPage />} />
         <Route path="/bank/:bankSlug" element={<BankPage />} />
         <Route path="/category/:categorySlug" element={<CategoryPage />} />
+        <Route path="/travel" element={<TravelPage />} />
+        <Route path="/travel/:destinationSlug" element={<TravelDestinationPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
@@ -70,6 +75,7 @@ export default function App() {
           <Route path="/admin/offers/:offerId/edit"  element={<A><AdminOfferFormPage /></A>} />
           <Route path="/admin/scraped-candidates"    element={<A><AdminScrapedCandidatesPage /></A>} />
           <Route path="/admin/scrape-runs"           element={<A><AdminScrapeRunsPage /></A>} />
+          <Route path="/admin/hotels"                element={<A><AdminHotelsPage /></A>} />
         </Route>
       </Route>
     </Routes>
