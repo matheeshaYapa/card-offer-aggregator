@@ -11,6 +11,12 @@ on:
 
   # Allow admins to run the scraper on-demand from the Actions tab
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Where to run (the home PC reaches bank sites that block GitHub's servers)"
+        type: choice
+        options: [home-pc, github]
+        default: home-pc
 
 # ── Prevent concurrent runs ──────────────────────────────────────────────────
 concurrency:
@@ -21,8 +27,20 @@ concurrency:
 jobs:
   scrape:
     name: Scrape bank promotions
-    runs-on: ubuntu-latest
+    # Scheduled runs use the self-hosted runner on the home PC (labels
+    # self-hosted + cardpromo-home): most bank sites block GitHub's datacenter
+    # IPs but load normally from a home connection. If the PC is off or asleep
+    # the job waits in the queue (up to 24 h) and starts when it is back.
+    # "Run workflow" → runner: github uses GitHub's own Ubuntu machine instead.
+    # Never point a pull_request workflow at this runner: the repo is public.
+    runs-on: ${{ inputs.runner == 'github' && 'ubuntu-latest' || fromJSON('["self-hosted", "cardpromo-home"]') }}
     timeout-minutes: 90      # kill the job if it hangs (a full run publishes ~3,000 offers one by one)
+    defaults:
+      run:
+        shell: bash          # Git Bash on the Windows PC, bash on Ubuntu
+    env:
+      PYTHONUTF8: "1"        # log lines contain ✓ / → ; Windows consoles default to cp1252
+      PYTHONIOENCODING: utf-8
 
     steps:
       # ── 1. Source code ────────────────────────────────────────────────────
@@ -31,6 +49,7 @@ jobs:
 
       # ── 2. Python runtime ─────────────────────────────────────────────────
       - name: Set up Python 3.11
+        if: runner.environment == 'github-hosted'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -38,12 +57,21 @@ jobs:
           cache: pip
           cache-dependency-path: scrapers/requirements.txt
 
+      # On the home PC: a fresh virtualenv from the installed Python 3.11
+      # (setup-python would need administrator rights to install Python there).
+      - name: Set up Python 3.11 (home PC)
+        if: runner.environment == 'self-hosted'
+        run: |
+          py -3.11 -m venv "$RUNNER_TEMP/venv"
+          cygpath -w "$RUNNER_TEMP/venv/Scripts" >> "$GITHUB_PATH"
+
       # ── 3. Dependencies ───────────────────────────────────────────────────
       - name: Install dependencies
         run: |
           echo "=== Installing scraper dependencies ==="
-          pip install --upgrade pip --quiet
-          pip install -r scrapers/requirements.txt
+          python --version
+          python -m pip install --upgrade pip --quiet
+          python -m pip install -r scrapers/requirements.txt
           echo "=== Dependencies installed ==="
 
       # ── 3a. Classifier + confidence tests ─────────────────────────────────
@@ -51,7 +79,7 @@ jobs:
       # rules breaks known cases, before any candidate is scored with them.
       - name: Test classifier and confidence rules
         run: |
-          pip install pytest --quiet
+          python -m pip install pytest --quiet
           cd scrapers
           python -m pytest -q tests
 
@@ -62,7 +90,13 @@ jobs:
       # To disable (saves ~2 min): comment out this step — the scraper will
       # log a clear warning and skip Sampath rather than crashing.
       - name: Install Playwright Chromium browser
-        run: python -m playwright install --with-deps chromium
+        run: |
+          # --with-deps installs Linux system libraries; Windows needs none.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            python -m playwright install --with-deps chromium
+          else
+            python -m playwright install chromium
+          fi
 
       # ── 4. Secret validation ──────────────────────────────────────────────
       - name: Validate required secrets
