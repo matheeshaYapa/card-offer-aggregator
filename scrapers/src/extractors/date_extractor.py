@@ -169,12 +169,26 @@ def extract_day_month_dates(text: str, today: date) -> dict[str, date | None]:
     Returns the earliest date as valid_from (when there are several) and
     the latest as valid_to.
     """
-    found: list[date] = []
+    groups: list[tuple[list[int], int, int | None]] = []
     for match in _DAY_LIST_MONTH.finditer(text or ""):
         month = _MONTH_NUMBERS[match.group(2).lower()[:3]]
         days = [int(d) for d in re.findall(r"\d{1,2}", match.group(1))]
+        groups.append((days, month, int(match.group(3)) if match.group(3) else None))
+
+    # "01st October to 31st December 2026": the year written once at the end
+    # also belongs to the earlier dates (the year before, if the month is later).
+    later: tuple[int, int] | None = None
+    for i in range(len(groups) - 1, -1, -1):
+        days, month, year = groups[i]
+        if year is not None:
+            later = (month, year)
+        elif later is not None:
+            groups[i] = (days, month, later[1] if month <= later[0] else later[1] - 1)
+
+    found: list[date] = []
+    for days, month, year_given in groups:
         for day in days:
-            year = int(match.group(3)) if match.group(3) else _nearest_year(today, month, day)
+            year = year_given if year_given is not None else _nearest_year(today, month, day)
             try:
                 found.append(date(year, month, day))
             except ValueError:

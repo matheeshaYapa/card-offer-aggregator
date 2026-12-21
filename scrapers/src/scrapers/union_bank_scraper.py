@@ -3,16 +3,27 @@ Union Bank of Colombo credit card offers scraper.
 
 Target: https://www.unionb.com/credit-cards-offers/
 
-WordPress site, server-rendered. Offer listing cards use:
+WordPress site, server-rendered. Offer listing cards (checked against pages
+saved from the site on 2026-12-21):
 
-  <div class="offer-card">
-    <a href="https://www.unionb.com/offer/[slug]/">
-      <img src="...">
-      <h3>Merchant Name</h3>
-      <p>30% OFF</p>
-      <p>9 & 10 May</p>          ← brief date, no year
-    </a>
+  <div class="single-offer">
+    <div class="merchant-logo-wrap"><a href=".../offer/[slug]/"><img></a></div>
+    <div class="offer-content">
+      <a class="offer-btn-wrap" href="https://www.unionb.com/offer/[slug]/">
+        <h3>Cargills Food City</h3>
+        <span class="offer-val">10% off</span>
+        <p>10th, 24th November & 8th, 29th December 2026</p>
+      </a>
+    </div>
+    <div class="offer-footer">
+      <a class="add-to-calendar" href="...&dates=20261105/20261231&...">
+    </div>
   </div>
+
+The date text is the reliable source. The calendar link's dates are often
+wrong (day 32, the date the offer was posted, the wrong year), so they are
+used only when the text gives no end date. The older layout
+(div.offer-card with two <p>) is still read.
 
 Individual offer detail pages (followed for full data):
   <h1>Merchant Name</h1>
@@ -29,8 +40,8 @@ Strategy:
 """
 import re
 import time
-from datetime import date
-from urllib.parse import urljoin
+from datetime import date, timedelta
+from urllib.parse import parse_qs, urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
@@ -49,6 +60,10 @@ _LIST_URL  = f"{_BASE_URL}/credit-cards-offers/"
 # Listing cards give dates without a year; one guessed further ahead than
 # this goes to admin review instead of publishing.
 _INFERRED_YEAR_REVIEW_DAYS = 120
+_CARD_SELECTOR = "div.single-offer, div.offer-card"
+# A calendar end further past an ended text date than this is a typo
+# (Singer: text 29 Nov 2026, calendar 30 Nov 2027), not an extension.
+_CALENDAR_EXTENSION_MAX_DAYS = 120
 
 # Paragraphs to skip on detail pages (phone, address, social, T&C headers)
 _SKIP_DETAIL_RE = re.compile(
@@ -95,7 +110,7 @@ class UnionBankScraper(BaseScraper):
         soup = BeautifulSoup(html, "lxml")
         candidates: list[ScrapedOffer] = []
         seen: set[str] = set()
-        for card in soup.find_all("div", class_="offer-card"):
+        for card in soup.select(_CARD_SELECTOR):
             offer = self._extract_from_listing_card(card)
             if offer and offer.candidate_hash not in seen:
                 seen.add(offer.candidate_hash)
@@ -112,7 +127,7 @@ class UnionBankScraper(BaseScraper):
         self.issues.clear()
         today = date.today()
         soup = BeautifulSoup(html, "lxml")
-        cards = soup.find_all("div", class_="offer-card")
+        cards = soup.select(_CARD_SELECTOR)
         if cards:
             offers: list[ScrapedOffer] = []
             seen: set[str] = set()
@@ -150,7 +165,7 @@ class UnionBankScraper(BaseScraper):
                 break
 
             soup = BeautifulSoup(html, "lxml")
-            cards = soup.find_all("div", class_="offer-card")
+            cards = soup.select(_CARD_SELECTOR)
             if not cards:
                 logger.debug("  UnionBank: no offer-cards on page %d — stopping", page_num)
                 break
@@ -264,44 +279,93 @@ class UnionBankScraper(BaseScraper):
         )
 
     def _extract_from_listing_card(self, card: Tag, today: date | None = None) -> ScrapedOffer | None:
-        """Extract from a listing card: merchant, benefit and a year-less date."""
-        a = card.find("a", href=True)
+        """Extract from a listing card: merchant, benefit and the date text."""
+        today = today or date.today()
+        a = (card.select_one("a.offer-btn-wrap[href]")
+             or card.find("a", href=re.compile(r"/offer/"))
+             or card.find("a", href=True))
         if not a:
             return None
         href = a["href"]
         source_url = href if href.startswith("http") else urljoin(_BASE_URL, href)
 
         h = a.find(["h3", "h2"])
-        title = clean_text(h.get_text()) if h else None
-        if not title or len(title) < 3:
+        name = clean_text(h.get_text()) if h else None
+        if not name or len(name) < 3:
             return None
 
         paras = [clean_text(p.get_text()) for p in a.find_all("p") if p.get_text(strip=True)]
-        discount_raw = paras[0] if paras else ""
+        value = a.select_one(".offer-val")
+        if value:
+            discount_raw = clean_text(value.get_text())
+            date_text = paras[0] if paras else ""
+        else:
+            discount_raw = paras[0] if paras else ""
+            date_text = paras[1] if len(paras) > 1 else ""
         discount = extract_discount(discount_raw) or (discount_raw or None)
-        date_text = paras[1] if len(paras) > 1 else ""
-        dates = extract_day_month_dates(date_text, today or date.today()) if date_text else {}
-        valid_from, valid_to = dates.get("valid_from"), dates.get("valid_to")
 
-        raw_text = " | ".join(filter(None, [title, discount, date_text]))
+        dates = extract_day_month_dates(date_text, today) if date_text else {}
+        valid_from, valid_to = dates.get("valid_from"), dates.get("valid_to")
+        year_given = bool(re.search(r"\b20\d{2}\b", date_text))
+        stale_text = False
+        calendar_end = _calendar_end(card)
+        if not valid_to and calendar_end:
+            valid_to = calendar_end
+        elif valid_to and valid_to < today and calendar_end and calendar_end >= today \
+                and (calendar_end - valid_to).days <= _CALENDAR_EXTENSION_MAX_DAYS:
+            # The text says it has ended but the calendar runs on: the bank
+            # probably extended it without updating the text.
+            valid_to, valid_from, stale_text = calendar_end, None, True
+
+        # "0% – Education" names a group of merchants, not one merchant.
+        is_plan = name.startswith("0%")
+        if is_plan:
+            title = f"{name}: {discount_raw}" if discount_raw else name
+        elif discount_raw and name.lower() not in discount_raw.lower():
+            title = f"{discount_raw} at {name}"
+        else:
+            title = discount_raw or name
+
+        raw_text = " | ".join(filter(None, [name, discount_raw, date_text]))
         ch = generate_candidate_hash(
             source_url, title, discount, valid_to.isoformat() if valid_to else None, raw_text,
         )
 
         score = 0.60
         if discount:   score += 0.15
-        if valid_to:   score += 0.10   # year inferred, so a little less than a dated page
+        if valid_to:   score += 0.15 if year_given else 0.10
         if valid_from: score += 0.05
         # A guessed year far ahead may be a stale card for a date that has
         # passed ("9 & 10 May" still listed in December): send it to review.
-        if valid_to and not re.search(r"\b20\d{2}\b", date_text) \
-                and (valid_to - (today or date.today())).days > _INFERRED_YEAR_REVIEW_DAYS:
+        if valid_to and not year_given and (valid_to - today).days > _INFERRED_YEAR_REVIEW_DAYS:
             score = min(score, 0.75)
+        if stale_text:
+            score = min(score, 0.60)
         return ScrapedOffer(
             title=title, description=" ".join(filter(None, [discount_raw, date_text])) or None,
             raw_text=truncate(raw_text, 2000), source_url=source_url,
-            detected_merchant=title, detected_discount=discount,
+            detected_merchant=None if is_plan else name, detected_discount=discount,
             detected_valid_from=valid_from, detected_valid_to=valid_to,
             confidence_score=round(min(score, 1.0), 2),
             candidate_hash=ch,
         )
+
+
+def _calendar_end(card: Tag) -> date | None:
+    """
+    Last day from the card's "Add to Calendar" link (dates=START/END, END
+    exclusive). Union writes impossible days such as 20261232 for "until
+    31 December", so the day before is built from the parts.
+    """
+    link = card.select_one("a.add-to-calendar[href]")
+    if not link:
+        return None
+    dates = parse_qs(urlparse(link["href"]).query).get("dates", [""])[0]
+    match = re.fullmatch(r"\d{8}/(\d{4})(\d{2})(\d{2})", dates.strip())
+    if not match:
+        return None
+    year, month, day = (int(x) for x in match.groups())
+    try:
+        return date(year, month, day - 1) if day > 1 else date(year, month, 1) - timedelta(days=1)
+    except ValueError:
+        return None
