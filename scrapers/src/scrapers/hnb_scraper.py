@@ -109,6 +109,7 @@ class HNBScraper(BaseScraper):
                     headers=_API_HEADERS,
                     timeout=20,
                 )
+                self.check_blocked(resp.url, resp.status_code, resp.text)
                 resp.raise_for_status()
                 data = resp.json()
             except Exception as exc:

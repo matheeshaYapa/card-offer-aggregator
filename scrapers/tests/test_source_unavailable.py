@@ -58,3 +58,35 @@ def test_seylan_own_page_without_cards_is_a_failure():
         _seylan(page).run_checked()
     assert not isinstance(info.value, SourceUnavailableError)
     assert "layout may have changed" in str(info.value)
+
+
+class _Response:
+    def __init__(self, status, body="Forbidden"):
+        self.status_code, self.text, self.url = status, body, "https://venus.hnb.lk/api/get_all_web_card_promos"
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"{self.status_code} Client Error")
+
+    def json(self):
+        return {}
+
+
+def test_hnb_api_refusal_is_unavailable(monkeypatch):
+    from src.scrapers import hnb_scraper
+
+    monkeypatch.setattr(hnb_scraper.requests, "get", lambda *a, **k: _Response(403))
+    scraper = hnb_scraper.HNBScraper({"source_url": "https://www.hnb.lk", "bank_slug": "hnb"})
+    with pytest.raises(SourceUnavailableError, match="HTTP 403"):
+        scraper.run_checked()
+
+
+@pytest.mark.parametrize("issue, expected", [
+    ("Sampath category hotels page 1 returned no JSON", True),
+    ("Sampath category online page 1 was empty despite a reported total", True),
+    ("Sampath category dining failed: boom", False),
+])
+def test_sampath_empty_api_answers(issue, expected):
+    from src.scrapers.sampath_scraper import _is_empty_api_answer
+
+    assert _is_empty_api_answer(issue) is expected

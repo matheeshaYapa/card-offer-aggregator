@@ -49,7 +49,7 @@ from bs4 import BeautifulSoup
 from src.extractors.date_extractor import extract_dates
 from src.extractors.discount_extractor import extract_discount
 from src.models.scraped_offer import ScrapedOffer
-from src.scrapers.base_scraper import BaseScraper, SourceUnavailableError
+from src.scrapers.base_scraper import _BLOCK_STATUSES, BaseScraper, SourceUnavailableError
 from src.utils.hashing import generate_candidate_hash
 from src.utils.logger import get_logger
 from src.utils.text_cleaner import clean_text, truncate
@@ -133,6 +133,8 @@ class SampathScraper(BaseScraper):
             logger.info("  Sampath: loading main page for Cloudflare clearance …")
             try:
                 response = page.goto(_PAGE_URL, wait_until="domcontentloaded", timeout=30_000)
+                if response is not None and response.status in _BLOCK_STATUSES:
+                    self.blocked.append(f"HTTP {response.status} from {_PAGE_URL}")
                 if response is None or not response.ok:
                     raise RuntimeError(f"Promotion page returned HTTP {response.status if response else 'unknown'}")
                 # Give Angular time to initialise and register the CF cookies
@@ -160,10 +162,11 @@ class SampathScraper(BaseScraper):
             browser.close()
 
         logger.info("  Sampath: %d unique candidate(s) total", len(candidates))
-        if not candidates and self.issues and all("empty despite a reported total" in i for i in self.issues):
+        if not candidates and self.issues and all(_is_empty_api_answer(i) for i in self.issues):
             # Seen since Dec 2026: the API reports totals but every page is
-            # empty, and sampath.lk's own offers page shows "Await for
-            # exciting offers !". Nothing to fix on our side.
+            # empty (or answers with no JSON at all), and sampath.lk's own
+            # offers page shows "Await for exciting offers !". Nothing to fix
+            # on our side.
             raise SourceUnavailableError(
                 "Sampath's offers API returns empty pages for every category "
                 "(its own website lists no offers either)"
@@ -247,12 +250,19 @@ class SampathScraper(BaseScraper):
         if not raw:
             return None
         if isinstance(raw, dict) and "__error" in raw:
+            if raw["__error"] in _BLOCK_STATUSES:
+                self.blocked.append(f"HTTP {raw['__error']} from {_BASE_URL}{api_url}")
             logger.warning("  Sampath: API error %s for %s", raw["__error"], api_url)
             return None
         return raw
 
 
 # ── Module-level helpers ──────────────────────────────────────────────────────
+
+def _is_empty_api_answer(issue: str) -> bool:
+    """True for issues that mean the API answered with nothing, not that our parser broke."""
+    return "empty despite a reported total" in issue or issue.endswith("returned no JSON")
+
 
 def _extract_items(raw) -> list[dict]:
     if isinstance(raw, list):
