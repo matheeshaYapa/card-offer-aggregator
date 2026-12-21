@@ -6,6 +6,8 @@ fetch_html() uses requests by default; override for JS-heavy pages.
 """
 from abc import ABC, abstractmethod
 
+import time
+
 import requests
 from bs4 import BeautifulSoup, Tag
 
@@ -36,6 +38,7 @@ _BLOCK_MARKERS = (
     "<title>Request Rejected</title>",     # F5 BIG-IP ASM
 )
 _BLOCK_STATUSES = {401, 403, 429}
+_RETRY_DELAY_SECONDS = 5
 
 
 class SourceUnavailableError(RuntimeError):
@@ -94,7 +97,13 @@ class BaseScraper(ABC):
         """Fetch page HTML. Override for JavaScript-heavy pages."""
         target = url or self.source_url
         logger.info("  Fetching %s", target)
-        resp = requests.get(target, headers=_DEFAULT_HEADERS, timeout=30)
+        try:
+            resp = requests.get(target, headers=_DEFAULT_HEADERS, timeout=30)
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            # One retry: home connections and bank servers drop the odd request.
+            logger.warning("  %s failed (%s); retrying once", target, exc)
+            time.sleep(_RETRY_DELAY_SECONDS)
+            resp = requests.get(target, headers=_DEFAULT_HEADERS, timeout=30)
         self.check_blocked(target, resp.status_code, resp.text)
         resp.raise_for_status()
         return resp.text

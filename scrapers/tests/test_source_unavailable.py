@@ -90,3 +90,23 @@ def test_sampath_empty_api_answers(issue, expected):
     from src.scrapers.sampath_scraper import _is_empty_api_answer
 
     assert _is_empty_api_answer(issue) is expected
+
+
+def test_fetch_html_retries_a_dropped_connection_once(monkeypatch):
+    import requests
+    from src.scrapers import base_scraper
+
+    calls = []
+
+    def flaky_get(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise requests.ConnectionError("Remote end closed connection without response")
+        response = _Response(200, "<html>ok</html>")
+        response.url = "https://bank.example/offers"
+        return response
+
+    monkeypatch.setattr(base_scraper.requests, "get", flaky_get)
+    monkeypatch.setattr(base_scraper, "_RETRY_DELAY_SECONDS", 0)
+    assert _Scraper([]).fetch_html("https://bank.example/offers") == "<html>ok</html>"
+    assert len(calls) == 2
