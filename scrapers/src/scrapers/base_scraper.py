@@ -39,6 +39,7 @@ _BLOCK_MARKERS = (
 )
 _BLOCK_STATUSES = {401, 403, 429}
 _RETRY_DELAY_SECONDS = 5
+_CHALLENGE_PAGE_MAX_BYTES = 30_000
 
 
 class SourceUnavailableError(RuntimeError):
@@ -85,7 +86,10 @@ class BaseScraper(ABC):
         """Raise a clear error (and remember it) when a firewall answered instead of the site."""
         if status in _BLOCK_STATUSES:
             reason = f"HTTP {status}"
-        elif any(marker in body for marker in _BLOCK_MARKERS):
+        elif len(body) < _CHALLENGE_PAGE_MAX_BYTES and any(marker in body for marker in _BLOCK_MARKERS):
+            # Incapsula injects its script into every page it serves, real
+            # ones included (NDB's 420 KB offers page ends with it); only a
+            # small page carrying the marker is a challenge instead of content.
             reason = "bot-protection page"
         else:
             return

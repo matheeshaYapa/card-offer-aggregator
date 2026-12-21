@@ -53,6 +53,8 @@ _DETAIL_HREF_RE = re.compile(r"/cards/card-offers/offer-details/\d+")
 
 # Paragraphs that look like phone numbers or junk — skip these
 _PHONE_RE = re.compile(r"^\+?[\d\s\-()]{7,}$")
+# A paragraph that names cards, not a merchant ("Credit Cards", "Visa Debit Cards")
+_CARD_LINE_RE = re.compile(r"\bcards?\b", re.IGNORECASE)
 
 
 class NDBScraper(BaseScraper):
@@ -136,6 +138,11 @@ class NDBScraper(BaseScraper):
 
         # ── Discount from title ───────────────────────────────────────────
         discount = extract_discount(title) or None
+
+        # NDB's heading is the benefit ("20% Savings on Dinner Dining"), shared
+        # by many merchants; name the merchant so each offer has its own title.
+        if merchant and merchant.lower() not in title.lower() and not _CARD_LINE_RE.search(merchant):
+            title = f"{title} at {merchant}"
 
         # ── Build raw_text ────────────────────────────────────────────────
         raw_parts = [title]

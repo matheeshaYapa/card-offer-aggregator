@@ -110,3 +110,9 @@ def test_fetch_html_retries_a_dropped_connection_once(monkeypatch):
     monkeypatch.setattr(base_scraper, "_RETRY_DELAY_SECONDS", 0)
     assert _Scraper([]).fetch_html("https://bank.example/offers") == "<html>ok</html>"
     assert len(calls) == 2
+
+
+def test_real_page_with_incapsula_script_is_not_a_block():
+    body = "<html><title>Card Offers - NDB Bank</title>" + "<a href='/cards/card-offers/x'>offer</a>" * 2000 \
+        + '<script src="/_Incapsula_Resource?SWJIYLWA=1" async></script></html>'
+    _Scraper([]).check_blocked("https://www.ndbbank.com/cards/card-offers", 200, body)  # no exception
