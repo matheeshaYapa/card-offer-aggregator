@@ -42,7 +42,7 @@ Discovery notes (2026-05-07 / 2026-05-08):
 """
 import re
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from bs4 import BeautifulSoup
 
@@ -56,6 +56,7 @@ from src.utils.text_cleaner import clean_text, truncate
 
 logger = get_logger(__name__)
 
+_COLOMBO = timezone(timedelta(hours=5, minutes=30))
 _BASE_URL = "https://www.sampath.lk"
 _PAGE_URL = f"{_BASE_URL}/sampath-cards/credit-card-offer"
 _API_PATH = "/api/card-promotions"
@@ -145,8 +146,28 @@ class SampathScraper(BaseScraper):
                 browser.close()
                 return []
 
-            # ── Step 2: scrape each category via the JSON API ─────────────
-            for category in _CATEGORIES:
+            # ── Step 2: offers listed on the page (site rebuilt Dec 2026) ─
+            # The offers page now renders every offer as a link to
+            # /sampath-cards/credit-card-offer/<id> under "Latest Offers",
+            # while the category API returns empty pages. Each id has a
+            # detail endpoint with the full record.
+            offer_ids = self._listed_offer_ids(page)
+            logger.info("  Sampath: %d offer(s) listed on the page", len(offer_ids))
+            for offer_id in offer_ids:
+                item = self._api_call(page, f"{_API_PATH}/{offer_id}", referer=f"{_PAGE_URL}/{offer_id}")
+                if not isinstance(item, dict) or not item.get("company_name"):
+                    self.flag_issue(f"Sampath offer {offer_id} returned no details")
+                    continue
+                if item.get("enable") is False or item.get("delete_status") is True:
+                    continue
+                offer = _item_to_offer(item, item.get("category") or "Other")
+                if offer and offer.candidate_hash not in seen_hashes:
+                    seen_hashes.add(offer.candidate_hash)
+                    candidates.append(offer)
+                time.sleep(0.2)   # polite rate limit
+
+            # ── Step 3 (fallback): the old per-category JSON API ──────────
+            for category in ([] if offer_ids else _CATEGORIES):
                 try:
                     cat_offers = self._fetch_category(page, category, seen_hashes)
                     candidates.extend(cat_offers)
@@ -175,6 +196,22 @@ class SampathScraper(BaseScraper):
 
     def parse(self, html: str) -> list[ScrapedOffer]:  # pragma: no cover
         return []
+
+    def _listed_offer_ids(self, page) -> list[str]:
+        """Offer ids linked from the rendered offers page, in page order."""
+        try:
+            # The list renders in the browser after load; wait for it.
+            page.wait_for_selector('a[href*="/credit-card-offer/"]', timeout=20_000)
+        except Exception:
+            logger.warning("  Sampath: no offer links appeared within 20 s (title %r)", page.title())
+        try:
+            hrefs = page.evaluate(
+                "() => [...document.querySelectorAll('a[href*=\"/credit-card-offer/\"]')].map(a => a.getAttribute('href'))"
+            )
+        except Exception as exc:
+            logger.warning("  Sampath: could not read offer links: %s", exc)
+            return []
+        return listed_offer_ids(hrefs or [])
 
     # ── Per-category pagination ───────────────────────────────────────────
 
@@ -259,6 +296,30 @@ class SampathScraper(BaseScraper):
 
 # ── Module-level helpers ──────────────────────────────────────────────────────
 
+_OFFER_LINK = re.compile(r"/sampath-cards/credit-card-offer/(\d+)/?$")
+
+
+def listed_offer_ids(hrefs: list[str]) -> list[str]:
+    """Unique offer ids from links like /sampath-cards/credit-card-offer/3728."""
+    ids: list[str] = []
+    for href in hrefs:
+        match = _OFFER_LINK.search((href or "").split("?")[0])
+        if match and match.group(1) not in ids:
+            ids.append(match.group(1))
+    return ids
+
+
+def _epoch_ms_date(value) -> date | None:
+    """Sampath sends display_on / expire_on as epoch milliseconds (a string)."""
+    try:
+        ms = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    if ms <= 0:
+        return None
+    return datetime.fromtimestamp(ms / 1000, _COLOMBO).date()
+
+
 def _is_empty_api_answer(issue: str) -> bool:
     """True for issues that mean the API answered with nothing, not that our parser broke."""
     return "empty despite a reported total" in issue or issue.endswith("returned no JSON")
@@ -296,7 +357,7 @@ def _strip_html(html_text: str) -> str:
     if not html_text:
         return ""
     try:
-        return BeautifulSoup(html_text, "lxml").get_text(separator=" ", strip=True)
+        return re.sub(r"\s+", " ", BeautifulSoup(html_text, "lxml").get_text(separator=" ", strip=True)).strip()
     except Exception:
         return re.sub(r"<[^>]+>", " ", html_text).strip()
 
@@ -324,8 +385,11 @@ def _item_to_offer(item: dict, category: str) -> ScrapedOffer | None:
     # Merchant = company name
     merchant = title  # company_name is the merchant
 
-    # Discount — explicit field often null; fall back to extracting from description
-    discount_raw = _get(item, "discount", "discountText", "discount_text")
+    # Discount — the headline (short_discount, e.g. "Enjoy 20% Discount"),
+    # then the older fields, then the description.
+    discount_raw = _get(item, "short_discount", "discount", "discountText", "discount_text")
+    if not discount_raw and item.get("discounts"):
+        discount_raw = _strip_html(item["discounts"])
     if not discount_raw and description:
         discount_raw = description
     discount = extract_discount(discount_raw) if discount_raw else None
@@ -336,11 +400,11 @@ def _item_to_offer(item: dict, category: str) -> ScrapedOffer | None:
     # Dates — try explicit date fields, then text extractor
     valid_from = _parse_date(
         item.get("valid_from") or item.get("validFrom") or item.get("start_date")
-    )
+    ) or _epoch_ms_date(item.get("display_on"))
     valid_to = _parse_date(
         item.get("valid_to") or item.get("validTo") or
         item.get("end_date") or item.get("endDate") or item.get("expiry_date")
-    )
+    ) or _epoch_ms_date(item.get("expire_on"))
     if not valid_to:
         period = _get(item, "promotion_period", "validPeriod", "period") or ""
         text_for_dates = f"{period} {description or ''}".strip()
@@ -353,6 +417,8 @@ def _item_to_offer(item: dict, category: str) -> ScrapedOffer | None:
     slug = _get(item, "slug", "url", "link")
     if slug and not slug.startswith("http"):
         slug = f"{_BASE_URL}{slug}" if slug.startswith("/") else None
+    if not slug and item.get("id"):
+        slug = f"{_PAGE_URL}/{item['id']}"
     source_url = slug or f"{_PAGE_URL}?firstTab={category}"
 
     # Build raw_text for the candidate record
