@@ -24,23 +24,82 @@ import { getOfferBanks } from '@/utils/offerMatching'
 import { usePublicSnapshot } from '@/lib/publicSnapshot'
 import { usePublicBrowseData } from '@/hooks/usePublicBrowseData'
 import OfferCard from '@/components/offers/OfferCard'
-import { bankCategoryPages, bankCategoryPath, merchantPageFor, merchantPages, merchantPath } from '@/utils/landingPages'
+import { bankCategoryPages, bankCategoryPath, merchantKey, merchantName, merchantPageFor, merchantPages, merchantPath } from '@/utils/landingPages'
 import { bankSearchName } from '@/utils/bankNames'
+import { listJoin } from '@/utils/offerStats'
 
-/** Up to `limit` other offers: same merchant first, then same category and bank, then same category. */
+/** A stable number from a string, so each offer page picks its own neighbours. */
+function hashOf(text: string): number {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35)
+  return (hash ^ (hash >>> 16)) >>> 0
+}
+
+/**
+ * Up to `limit` other offers: same merchant first (by id or by name, since
+ * scraped offers rarely have a merchant id), then same category and bank, then
+ * same category. Offers with no category or merchant are topped up from the
+ * same bank in an order shuffled per offer, so these pages do not all show
+ * the same six cards.
+ */
 function relatedOffers(offer: Offer, all: Offer[], limit = 6): Offer[] {
   const bankSlugs = new Set(getOfferBanks(offer).map(({ slug }) => slug))
+  const ownMerchant = merchantKey(offer)
+  const sameBank = (other: Offer) => getOfferBanks(other).some(({ slug }) => bankSlugs.has(slug))
   const score = (other: Offer) =>
-    (offer.merchant_id && other.merchant_id === offer.merchant_id ? 4 : 0) +
+    ((offer.merchant_id && other.merchant_id === offer.merchant_id) || (ownMerchant && merchantKey(other) === ownMerchant) ? 4 : 0) +
     (offer.category && other.category?.slug === offer.category.slug ? 2 : 0) +
-    (getOfferBanks(other).some(({ slug }) => bankSlugs.has(slug)) ? 1 : 0)
-  return all
-    .filter((other) => other.id !== offer.id)
+    (sameBank(other) ? 1 : 0)
+  const others = all.filter((other) => other.id !== offer.id)
+  const picked = others
     .map((other) => ({ other, score: score(other) }))
     .filter(({ score }) => score >= 2)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ other }) => other)
+  if (picked.length >= limit) return picked
+  const chosen = new Set(picked.map(({ id }) => id))
+  const shuffled = others
+    .filter((other) => !chosen.has(other.id) && sameBank(other))
+    .map((other) => ({ other, key: hashOf(`${offer.id}:${other.id}`) }))
+    .sort((a, b) => a.key - b.key)
+    .map(({ other }) => other)
+  return [...picked, ...shuffled.slice(0, limit - picked.length)]
+}
+
+/** A few plain sentences from the offer's own facts, so each page says something specific. */
+function offerSummary(
+  offer: Offer,
+  bankName: string,
+  place: string,
+  cards: string[],
+): string[] {
+  const sentences: string[] = []
+  const at = place && !offer.title.toLowerCase().includes(place.toLowerCase()) ? ` at ${place}` : ''
+  const category = offer.category ? ` in ${offer.category.name.toLowerCase()}` : ''
+  // "an HNB", "an NDB", "an Amana Bank"; "a BOC", "a Seylan Bank".
+  const firstWord = bankName.split(' ')[0]
+  const article = /^[AEIOU]/i.test(firstWord) || (/^[A-Z]{2,}$/.test(firstWord) && /^[FHLMNRSX]/.test(firstWord)) ? 'an' : 'a'
+  sentences.push(`“${offer.title}” is ${article} ${bankName} card offer${at}${category}.`)
+  if (offer.discount_text) {
+    const benefit = offer.discount_text.replace(/[.\s]+$/, '')
+    sentences.push(`The benefit is ${/^[A-Z][a-z]/.test(benefit) ? benefit.charAt(0).toLowerCase() + benefit.slice(1) : benefit}.`)
+  }
+  if (offer.valid_from && offer.valid_to) {
+    sentences.push(`It runs from ${formatDate(offer.valid_from)} to ${formatDate(offer.valid_to)}.`)
+  } else if (offer.valid_to) {
+    sentences.push(`It is valid until ${formatDate(offer.valid_to)}.`)
+  } else {
+    sentences.push('The bank has not published an end date, so check that it is still running before you pay.')
+  }
+  sentences.push(
+    cards.length
+      ? `It applies to ${listJoin(cards)}.`
+      : `The bank’s own page lists which ${bankName} cards qualify.`,
+  )
+  return sentences
 }
 
 export default function OfferDetailsPage() {
@@ -129,6 +188,16 @@ export default function OfferDetailsPage() {
   const merchantLabel = offer!.merchant?.name ?? getOfferDisplay(offer!).headline
   const { big: discountBig, small: discountSmall } = parseDiscount(offer!.discount_text)
   const pageCanonical = canonicalUrl(`/offer/${offer!.slug}`)
+  const bankName = banks[0] ? bankSearchName(banks[0]).name : 'bank'
+  const cardWords = [
+    ...cardTypes.map((t) => `${formatCardTypeName(t as 'credit' | 'debit').toLowerCase()} cards`),
+    ...networks.map((n) => `${formatNetworkName(n as 'visa' | 'mastercard' | 'amex' | 'other')} cards`),
+    ...explicitCards.map((card) => card.name),
+  ]
+  const summary = offerSummary(offer!, bankName, merchantName(offer!), cardWords)
+  const bankOfferCount = banks[0]
+    ? allOffers.filter((other) => getOfferBanks(other).some(({ slug }) => slug === banks[0].slug)).length
+    : 0
   const metaDescription =
     offer!.description ??
     `${offer!.title}. ${offer!.discount_text ? `Discount: ${offer!.discount_text}. ` : ''}Valid for ${primaryBankName} cardholders in Sri Lanka.`
@@ -189,9 +258,17 @@ export default function OfferDetailsPage() {
             </div>
           )}
 
-          {offer.source_type === 'scraped' && !cardTypes.length && !networks.length && !explicitCards.length && (
-            <p className="p-4 text-sm text-muted">Check the bank’s offer page for eligible cards.</p>
-          )}
+          <section className="p-4" aria-labelledby="about-offer-heading">
+            <h2 id="about-offer-heading" className="text-xs font-semibold text-content mb-1.5">About this offer</h2>
+            <p className="text-sm text-content leading-relaxed">
+              {summary.join(' ')}
+              {banks[0] && bankOfferCount > 1 && (
+                <>
+                  {' '}See all <Link to={`/bank/${banks[0].slug}`} className="text-primary underline underline-offset-2">{bankOfferCount} {bankName} card offers</Link>.
+                </>
+              )}
+            </p>
+          </section>
 
           <div className="p-4 flex flex-wrap gap-4">
             {offer!.category && (
@@ -309,7 +386,7 @@ export default function OfferDetailsPage() {
         {related.length > 0 && (
           <section className="mt-8" aria-labelledby="related-heading">
             <h2 id="related-heading" className="text-lg font-extrabold tracking-tight mb-3">
-              Similar offers{offer!.category ? ` in ${offer!.category.name.toLowerCase()}` : ''}
+              {offer!.category ? `Similar offers in ${offer!.category.name.toLowerCase()}` : `More ${bankName} card offers`}
             </h2>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {related.map((item) => <li key={item.id}><OfferCard offer={item} /></li>)}
