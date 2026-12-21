@@ -125,6 +125,26 @@ def audit_source(source: dict) -> bool:
     return not scraper.issues
 
 
+def store_offers(db, offers: list, run_id: str, source_id: str | None, source: dict) -> tuple[int, int, int, int]:
+    """
+    Save a source's scored offers as candidates (auto-publishing the confident
+    ones) and mark live offers as still listed.
+    Returns (new, duplicates, expired, auto_published).
+    """
+    new_count = auto_published_count = expired_count = 0
+    today = local_today()
+    current = [o for o in offers if not (o.detected_valid_to and o.detected_valid_to < today)]
+    expired_count = len(offers) - len(current)
+    for offer in current:
+        inserted, auto_published = db.insert_candidate(offer, run_id, source_id, source)
+        new_count += inserted
+        auto_published_count += auto_published
+
+    seen = db.mark_offers_seen([offer.candidate_hash for offer in current])
+    logger.info("  %d live offer(s) confirmed still listed", seen)
+    return new_count, len(current) - new_count, expired_count, auto_published_count
+
+
 _VERBOSE = False
 
 
@@ -190,27 +210,9 @@ def main() -> int:
                     f"Offer count dropped from {previous} to {len(offers)} since the last successful run"
                 )
 
-            new_count = 0
-            auto_published_count = 0
-            expired_count = 0
-            today = local_today()
-            for offer in offers:
-                if offer.detected_valid_to and offer.detected_valid_to < today:
-                    expired_count += 1
-                    continue
-                inserted, auto_published = db.insert_candidate(offer, run_id, source_id, source)
-                if inserted:
-                    new_count += 1
-                if auto_published:
-                    auto_published_count += 1
-
-            seen = db.mark_offers_seen([
-                offer.candidate_hash for offer in offers
-                if not (offer.detected_valid_to and offer.detected_valid_to < today)
-            ])
-            logger.info("  %d live offer(s) confirmed still listed", seen)
-
-            skipped = len(offers) - new_count - expired_count
+            new_count, skipped, expired_count, auto_published_count = store_offers(
+                db, offers, run_id, source_id, source,
+            )
             total_new += new_count
             total_skipped += skipped
             total_auto_published += auto_published_count

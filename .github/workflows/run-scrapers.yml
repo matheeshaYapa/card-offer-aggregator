@@ -131,6 +131,19 @@ jobs:
           python main.py
           echo "=== Scraper finished ($(date -u '+%Y-%m-%dT%H:%M:%SZ')) ==="
 
+      # ── 5a2. Import bank pages saved by an admin ─────────────────────────
+      # Banks that show a CAPTCHA to automated visitors (Union Bank) are read
+      # from pages an admin saved and uploaded in /admin/page-imports.
+      - name: Import uploaded bank pages
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cd scrapers
+          python import_pages.py
+
       # ── 5b. Cleanup expired offers + candidates ───────────────────────────
       # Deletes records whose valid_to is more than 7 days in the past.
       # Runs even if the scraper failed — we still want to prune stale data.

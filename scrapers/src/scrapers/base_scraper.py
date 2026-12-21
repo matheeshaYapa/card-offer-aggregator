@@ -124,6 +124,16 @@ class BaseScraper(ABC):
         html = self.fetch_html()
         return self.parse(html)
 
+    def parse_saved_page(self, html: str, page_url: str | None = None) -> list[ScrapedOffer]:
+        """
+        Offers from a page a person saved in their own browser and uploaded
+        (see import_pages.py). Banks whose site shows a CAPTCHA to automated
+        visitors are read this way. Falls back to the generic parser, whose
+        results always go to admin review.
+        """
+        self.issues.clear()
+        return self.parse(html) or self._generic_parse(html)
+
     # ── Helper: build a candidate from a BS4 block ───────────────────────
 
     def _extract_from_block(

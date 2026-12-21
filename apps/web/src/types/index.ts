@@ -220,3 +220,20 @@ export interface FilterState {
   /** Result order; 'recommended' keeps the featured/newest default. */
   sort: SortOrder
 }
+
+export type PageImportStatus = 'pending' | 'processed' | 'failed'
+
+/** A bank page an admin saved in their browser and uploaded (migration 016). */
+export interface PageImport {
+  id: string
+  scrape_source_id: string
+  file_name: string | null
+  page_url: string | null
+  status: PageImportStatus
+  offers_found: number | null
+  candidates_added: number | null
+  message: string | null
+  created_at: string
+  processed_at: string | null
+  scrape_source?: Pick<ScrapeSource, 'id' | 'name' | 'source_url'> | null
+}

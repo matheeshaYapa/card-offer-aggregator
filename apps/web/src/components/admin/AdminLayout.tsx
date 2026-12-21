@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   MapPin,
+  Upload,
 } from 'lucide-react'
 import { signOut } from '@/lib/supabase/auth'
 import { useAdminAuth } from '@/hooks/useAdminAuth'
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/admin/merchants',           label: 'Merchants',         icon: Store },
   { to: '/admin/scraped-candidates',  label: 'Review Candidates', icon: Inbox },
   { to: '/admin/scrape-runs',         label: 'Scrape Runs',       icon: Activity },
+  { to: '/admin/page-imports',        label: 'Import Pages',      icon: Upload },
   { to: '/admin/hotels',              label: 'Hotel Locations',   icon: MapPin },
 ] as const
 

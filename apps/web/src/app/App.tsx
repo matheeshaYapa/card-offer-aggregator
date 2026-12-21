@@ -31,6 +31,7 @@ const AdminOfferFormPage         = lazy(() => import('@/pages/admin/AdminOfferFo
 const AdminScrapedCandidatesPage = lazy(() => import('@/pages/admin/AdminScrapedCandidatesPage'))
 const AdminScrapeRunsPage        = lazy(() => import('@/pages/admin/AdminScrapeRunsPage'))
 const AdminHotelsPage            = lazy(() => import('@/pages/admin/AdminHotelsPage'))
+const AdminPageImportsPage       = lazy(() => import('@/pages/admin/AdminPageImportsPage'))
 
 function AdminSpinner() {
   return (
@@ -82,6 +83,7 @@ export default function App() {
           <Route path="/admin/scraped-candidates"    element={<A><AdminScrapedCandidatesPage /></A>} />
           <Route path="/admin/scrape-runs"           element={<A><AdminScrapeRunsPage /></A>} />
           <Route path="/admin/hotels"                element={<A><AdminHotelsPage /></A>} />
+          <Route path="/admin/page-imports"          element={<A><AdminPageImportsPage /></A>} />
         </Route>
       </Route>
     </Routes>

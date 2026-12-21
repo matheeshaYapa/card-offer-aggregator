@@ -139,3 +139,58 @@ def extract_schedule(text: str) -> dict[str, date | None]:
         first, last, month = shared_month.groups()
         return extract_dates(f"{first} {month} to {last} {month}")
     return extract_dates(text)
+
+
+_MONTH_NUMBERS = {
+    name: number
+    for number, names in enumerate(
+        [("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"),
+         ("may",), ("jun", "june"), ("jul", "july"), ("aug", "august"),
+         ("sep", "sept", "september"), ("oct", "october"), ("nov", "november"), ("dec", "december")],
+        start=1,
+    )
+    for name in names
+}
+_DAY = r"\d{1,2}(?:st|nd|rd|th)?"
+_DAY_LIST_MONTH = re.compile(
+    rf"\b({_DAY}(?:\s*(?:&|,|and|-|–|to)\s*{_DAY})*)\s+"
+    r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?,?\s*(20\d{2})?",
+    re.IGNORECASE,
+)
+
+
+def extract_day_month_dates(text: str, today: date) -> dict[str, date | None]:
+    """
+    Dates written as days and a month, with or without a year:
+    "9 & 10 May", "20th - 31st December 2026", "Valid till 31 Jan".
+    A missing year is the one that puts the date nearest after two months
+    ago (a listing says "9 & 10 May" for this or next May, not last May).
+    Returns the earliest date as valid_from (when there are several) and
+    the latest as valid_to.
+    """
+    found: list[date] = []
+    for match in _DAY_LIST_MONTH.finditer(text or ""):
+        month = _MONTH_NUMBERS[match.group(2).lower()[:3]]
+        days = [int(d) for d in re.findall(r"\d{1,2}", match.group(1))]
+        for day in days:
+            year = int(match.group(3)) if match.group(3) else _nearest_year(today, month, day)
+            try:
+                found.append(date(year, month, day))
+            except ValueError:
+                continue
+    if not found:
+        return {"valid_from": None, "valid_to": None}
+    first, last = min(found), max(found)
+    return {"valid_from": first if first != last else None, "valid_to": last}
+
+
+def _nearest_year(today: date, month: int, day: int) -> int:
+    year = today.year
+    try:
+        candidate = date(year, month, day)
+    except ValueError:
+        return year
+    if (today - candidate).days > 60:
+        return year + 1
+    return year
